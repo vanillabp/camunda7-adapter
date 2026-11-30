@@ -8,6 +8,45 @@ for users. The same file exists for
 [VanillaBP itself](https://github.com/vanillabp/adapter-platform-integration/blob/main/UPGRADE.md)
 and for the [Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/blob/main/UPGRADE.md).
 
+## Short version
+
+1. Swap the dependencies: the groupId is `io.vanillabp` now, and the artifacts have new names
+   ([details](#the-groupid-is-iovanillabp-and-the-artifacts-have-new-names)).
+2. Start the application. Where the start ends, its message says what to change. Follow the
+   messages until the application comes up. Then read the WARN lines of the start as well.
+3. Check what no start can tell you:
+   - Spring events of the engine, engine beans and the engine name `default` are gone
+     ([details](#camundas-spring-boot-starter-no-longer-builds-the-engine)).
+   - An engine on a datasource of its own no longer shares your transaction
+     ([details](#a-camundabpmdatasource-works-as-before-and-a-camundabpm-key-ends-the-boot)).
+   - The first start deploys every model as a new version
+     ([details](#the-first-start-deploys-every-model-again)).
+   - A message starts only the process of the `ProcessService` you call
+     ([details](#a-message-starts-only-the-process-of-its-own-processservice)).
+   - Nested values and some numbers need a serialization format, or they are stored as Java
+     objects ([details](#a-shared-value-camunda-7-has-no-variable-type-for-needs-a-serialization-format)).
+   - An expression which reads an unshared attribute gets `null`, and the start finds only some of
+     them ([details](#what-the-startup-check-tells-you-about-your-expressions-and-what-it-cannot)).
+   - A renamed process no longer needs its old BPMN file
+     ([details](#a-renamed-bpmn-process-no-longer-needs-its-old-model-deployed)).
+   - Answering a message and completing or canceling a task run after your commit now
+     ([details](#what-the-outbox-costs-where-version-1-used-your-transaction)).
+   - A task of a suspended workflow throws an exception of the SPI
+     ([details](#a-task-of-a-suspended-workflow-raises-an-exception-of-the-spi)).
+   - The wakeup job executor needs an index on `ACT_RU_JOB` before you switch it on
+     ([details](#the-wakeup-job-executor-has-a-new-key-and-is-no-longer-experimental)).
+   - Your nodes no longer run jobs of a deployment outside your workflow modules
+     ([details](#the-job-executor-is-always-deployment-aware)).
+   - A `@TaskEvent` method of a served listener hears `CANCELED` too
+     ([details](#a-listener-served-by-a-workflowtask-method-has-to-be-allowed-now)).
+   - A called process with a workflow aggregate of its own is not told the caller's iteration
+     ([details](#a-called-process-is-told-about-the-iteration-of-its-caller-unless-it-has-a-workflow-aggregate-of-its-own)).
+   - A process somebody else deploys into your engine runs as modelled now
+     ([details](#a-process-none-of-your-classes-claims-and-a-process-somebody-else-deployed)).
+
+The full list below has every change. An entry which starts with "The start tells you this." is
+not in the short version, because the start names the problem and the fix.
+
 ## 2.0
 
 ### The groupId is `io.vanillabp`, and the artifacts have new names
@@ -69,6 +108,8 @@ The health contributors `processEngine` and `jobExecutor` are gone. If a health 
 configuration lists one of them, Spring Boot refuses to start. Remove it from the group.
 
 ### The engine keeps the history level and the ids of version 1
+
+The start tells you this.
 
 Version 1 let Camunda's Spring Boot starter build the engine. The starter writes history at the
 level `full` and makes UUIDs as ids. Version 2 builds the engine itself and sets both the same way.
@@ -386,6 +427,8 @@ of the wiki says what this means for a rolling update.
 
 ### One tenant for every workflow module refuses two modules sharing a BPMN process id
 
+The start tells you this.
+
 Version 1 deployed each workflow module into a tenant named after the module. `tenant-id` let you
 choose the tenant's name yourself. An application which names one tenant for the whole adapter puts
 every workflow module into that tenant. If two modules declare the same BPMN process id, both reach
@@ -533,6 +576,8 @@ for example with a `camunda:in` on the call activity. Then read it with `@TaskPa
 
 ### A handler asking for an item the model hands none over for ends the boot
 
+The start tells you this.
+
 `@MultiInstanceElement` reads the variable which a multi-instance element names in
 `camunda:elementVariable`. An element which names none never says what the value of a round is
 called. So in version 1 the parameter received `null`, and nothing said why. A cardinality-based
@@ -560,6 +605,8 @@ That item never reaches it, so the model it is deployed with is not the place to
 
 ### A standard loop in your model ends the boot
 
+The start tells you this.
+
 Camunda 7 does not run a standard loop. Take an activity with `standardLoopCharacteristics`, drawn
 to repeat while a condition holds. It deploys without a word, runs once, and the workflow moves on.
 Version 1 deployed such a model the same way. So a model which relies on the loop has always run
@@ -582,6 +629,8 @@ workflows run on it.
 
 ### A task which has to stay open but is wired by *Expression* ends the boot
 
+The start tells you this.
+
 A method which declares `@TaskId` keeps its task open until the application completes it. An
 *Expression* task cannot do that: the engine completes it as soon as the expression returns.
 Version 1 said nothing about this pairing while the application started. So the problem only showed up
@@ -596,6 +645,8 @@ or by `@WorkflowTask(id = ...)`. The opposite pairing is fine: a *Delegate expre
 a method without `@TaskId`, because the behavior leaves the activity when the handler returns.
 
 ### A bean or a shared attribute named like a task definition ends the boot
+
+The start tells you this.
 
 The engine resolves `${chargeCard}` by asking in this order: its process variables, on Spring
 Boot the beans of the application context, and VanillaBP last. Version 1 asked in the same
@@ -620,6 +671,8 @@ creates while a workflow runs, for example by an output mapping, is not checked.
 the name of a task definition.
 
 ### A task somebody else serves can say so
+
+The start tells you this.
 
 Version 1 ended the boot over a user task which no method serves. Its parse listener wired every
 user task with `allowNoMethodFound=false`. Version 2 does the same for every task of a process
