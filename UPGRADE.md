@@ -156,8 +156,10 @@ and lists every such key with what to write instead. For example, `camunda.bpm.h
 becomes `vanillabp.adapters.<id>.history-level`, and `camunda.bpm.database.schema-update` becomes
 `vanillabp.adapters.<id>.database-schema-update`. The keys of the job executor move below
 `vanillabp.adapters.<id>.job-executor`: `camunda.bpm.job-execution.max-pool-size` becomes
-`vanillabp.adapters.<id>.job-executor.max-pool-size`, and `lock-time-in-millis` becomes
-`lock-time`, still in milliseconds. For a setting which has no key in version 2, such as
+`vanillabp.adapters.<id>.job-executor.max-pool-size`. The times are ISO-8601 durations now,
+like every other duration of VanillaBP: `lock-time-in-millis: 300000` becomes
+`job-executor.lock-time: PT5M`. A number without a unit ends the boot, because Spring Boot would
+read it as milliseconds and Quarkus as seconds. The message shows the ISO form of the number. For a setting which has no key in version 2, such as
 `camunda.bpm.generic-properties.*`, the message points to a `ProcessEnginePlugin` bean of your
 application. The `camunda.bpm.eventing.*` keys have no
 successor on purpose: use `@WorkflowTask`, `@TaskEvent` and `@WorkflowEnded` instead. With the
@@ -350,9 +352,11 @@ If your application had raised `camunda.bpm.job-execution.max-pool-size`, write 
 `vanillabp.adapters.<id>.job-executor.max-pool-size`, and look at
 `vanillabp.outbox.dispatch-threads` as well. Camunda's Spring Boot starter starts the job executor
 with three threads and grows it to ten. That pool used to carry VanillaBP's starts along with the
-engine's own work. Now four dispatch threads carry them. The queue in front of the pool holds ten
-jobs on Spring Boot, where the starter of version 1 held three. Write
-`vanillabp.adapters.<id>.job-executor.queue-capacity: 3` to keep the old size.
+engine's own work. Now four dispatch threads carry them. The pool itself is the same as in version
+1: three threads, ten at most and a queue of three jobs.
+
+The boot warns if `max-pool-size` is larger than the pool of the engine's datasource. Each job
+holds one connection while it runs, so the threads above that size would wait for a connection.
 
 ### A task of a suspended workflow raises an exception of the SPI
 

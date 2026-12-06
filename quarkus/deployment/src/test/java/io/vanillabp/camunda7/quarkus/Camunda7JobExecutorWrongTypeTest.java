@@ -20,7 +20,7 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 @ExtendWith(SuppressOutputExtension.class)
 public class Camunda7JobExecutorWrongTypeTest {
 
-  private static final String LOCK_TIME = "vanillabp.adapters.c7.job-executor.lock-time";
+  private static final String MAX_JOBS = "vanillabp.adapters.c7.job-executor.max-jobs-per-acquisition";
 
   @RegisterExtension
   static final QuarkusExtensionTest extensionTest = new QuarkusExtensionTest()
@@ -32,10 +32,10 @@ public class Camunda7JobExecutorWrongTypeTest {
           .addAsResource("job-executor-keys/defaults.yaml", "application.yaml")
           .addAsResource("c7-test/processes/test-process.bpmn", "c7-test/processes/test-process.bpmn")
           .addAsResource("workflow-module-descriptor/workflow-module", "META-INF/workflow-module"))
-      .overrideConfigKey(LOCK_TIME, "5m")
+      .overrideConfigKey(MAX_JOBS, "three")
       .assertException(throwable -> {
         final var message = Camunda7BootFailure.messagesOf(throwable);
-        Assertions.assertTrue(message.contains(LOCK_TIME), () -> "the key should be named:\n"
+        Assertions.assertTrue(message.contains(MAX_JOBS), () -> "the key should be named:\n"
             + message);
       });
 

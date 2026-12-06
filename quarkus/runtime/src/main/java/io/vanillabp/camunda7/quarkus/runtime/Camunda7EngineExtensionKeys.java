@@ -54,7 +54,13 @@ final class Camunda7EngineExtensionKeys {
    */
   private static final String JOB_EXECUTOR_KEY = "Write 'vanillabp.adapters.%%1$s.job-executor.%s' instead.";
 
-  private static final String IN_MILLISECONDS = " The value is a number of milliseconds, as before.";
+  /**
+   * Added to the hint of a key whose value counted milliseconds. The new key takes an ISO-8601
+   * duration, so the hint shows the old number next to its new form. Filled in with the
+   * duration and the number of milliseconds.
+   */
+  private static final String AS_DURATION = " Its value is an ISO-8601 duration now, not a number of milliseconds: "
+      + "write '%s' for %d.";
 
   /**
    * What became of a group of keys.
@@ -117,20 +123,22 @@ final class Camunda7EngineExtensionKeys {
               "job-executor.generic-config.max-jobs-per-acquisition", JOB_EXECUTOR_KEY
                   .formatted("max-jobs-per-acquisition")),
           new Rule(
-              "job-executor.generic-config.lock-time-in-millis", JOB_EXECUTOR_KEY
-                  .formatted("lock-time") + IN_MILLISECONDS),
+              "job-executor.generic-config.lock-time-in-millis", JOB_EXECUTOR_KEY.formatted("lock-time") + AS_DURATION
+                  .formatted("PT5M", 300000)),
           new Rule(
-              "job-executor.generic-config.wait-time-in-millis", JOB_EXECUTOR_KEY
-                  .formatted("wait-time") + IN_MILLISECONDS),
+              "job-executor.generic-config.wait-time-in-millis", JOB_EXECUTOR_KEY.formatted("wait-time") + AS_DURATION
+                  .formatted("PT5S", 5000)),
           new Rule(
-              "job-executor.generic-config.max-wait", JOB_EXECUTOR_KEY.formatted("max-wait")),
+              "job-executor.generic-config.max-wait", JOB_EXECUTOR_KEY.formatted("max-wait") + AS_DURATION
+                  .formatted("PT1M", 60000)),
           new Rule(
               "job-executor.generic-config.wait-increase-factor", JOB_EXECUTOR_KEY.formatted("wait-increase-factor")),
           new Rule(
               "job-executor.generic-config.backoff-time-in-millis", JOB_EXECUTOR_KEY
-                  .formatted("backoff-time") + IN_MILLISECONDS),
+                  .formatted("backoff-time") + AS_DURATION.formatted("PT0.1S", 100)),
           new Rule(
-              "job-executor.generic-config.max-backoff", JOB_EXECUTOR_KEY.formatted("max-backoff")),
+              "job-executor.generic-config.max-backoff", JOB_EXECUTOR_KEY.formatted("max-backoff") + AS_DURATION
+                  .formatted("PT5S", 5000)),
           new Rule(
               "job-executor.generic-config.backoff-decrease-threshold", JOB_EXECUTOR_KEY
                   .formatted("backoff-decrease-threshold")));

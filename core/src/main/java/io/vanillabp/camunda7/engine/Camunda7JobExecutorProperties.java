@@ -7,15 +7,18 @@ package io.vanillabp.camunda7.engine;
  * <p>
  * Every default is what the adapter did before these keys existed. For the acquisition and the
  * order of jobs that is the engine's own default. For the thread pool it is what each platform
- * builds: a core of 3 threads and a maximum of 10 on both, and a queue of 10 jobs on Spring Boot
- * or 3 on Quarkus. {@code Camunda7JobExecutorSettingsTest} holds the defaults against the
- * engine.
+ * builds: a core of 3 threads, a maximum of 10 and a queue of 3 jobs, as Camunda's Spring Boot
+ * starter of version 1 did. {@code Camunda7JobExecutorSettingsTest} holds the defaults against
+ * the engine.
  * <p>
  * {@link Camunda7JobExecutorSettings} checks the values and hands them to the engine. See
  * decision 71 in the repository's DECISIONS.md for which of them meet the due-date sleep and
  * why that is fine.
  * <p>
- * Times are numbers of milliseconds, as in the engine and in the keys of version 1.
+ * Times are ISO-8601 durations such as <code>PT5M</code>, as every other duration of VanillaBP.
+ * They are kept as the text the developer wrote, because both platforms would read a bare number
+ * as a duration without saying so: Spring Boot as milliseconds, Quarkus as seconds.
+ * {@link Camunda7JobExecutorSettings#validate} reads the text and refuses a bare number.
  */
 public class Camunda7JobExecutorProperties {
 
@@ -33,32 +36,29 @@ public class Camunda7JobExecutorProperties {
   /** The most threads the pool runs at once. */
   private int maxPoolSize = 10;
 
-  /**
-   * How many acquired jobs wait for a free thread. <code>null</code> keeps what the platform
-   * builds: 10 on Spring Boot, 3 on Quarkus.
-   */
-  private Integer queueCapacity;
+  /** How many acquired jobs wait for a free thread. */
+  private int queueCapacity = 3;
 
   /** How many jobs one acquisition cycle fetches from one engine. */
   private int maxJobsPerAcquisition = 3;
 
   /** How long a node holds the lock of a job it fetched. */
-  private int lockTime = 5 * 60 * 1000;
+  private String lockTime = "PT5M";
 
   /** How long an idle job executor waits before it polls again, at first. */
-  private int waitTime = 5 * 1000;
+  private String waitTime = "PT5S";
 
   /** The longest wait of an idle job executor between two polls. */
-  private long maxWait = 60 * 1000;
+  private String maxWait = "PT1M";
 
   /** By how much the wait grows from one idle cycle to the next. The backoff grows the same. */
   private float waitIncreaseFactor = 2;
 
   /** How long the job executor waits after it lost a job to the lock of another node, at first. */
-  private int backoffTime = 0;
+  private String backoffTime = "PT0S";
 
   /** The longest wait after lost locks. */
-  private long maxBackoff = 0;
+  private String maxBackoff = "PT0S";
 
   /** After how many cycles without a lost lock the backoff gets shorter again. */
   private int backoffDecreaseThreshold = 100;
@@ -116,19 +116,19 @@ public class Camunda7JobExecutorProperties {
   /**
    * How many acquired jobs wait for a free thread.
    *
-   * @return The configured number, <code>null</code> for what the platform builds
+   * @return The configured number, 3 unless a deployment says otherwise
    */
-  public Integer getQueueCapacity() {
+  public int getQueueCapacity() {
     return queueCapacity;
   }
 
   /**
    * How many acquired jobs wait for a free thread.
    *
-   * @param queueCapacity At least 1, <code>null</code> for what the platform builds
+   * @param queueCapacity At least 1
    */
   public void setQueueCapacity(
-      final Integer queueCapacity) {
+      final int queueCapacity) {
     this.queueCapacity = queueCapacity;
   }
 
@@ -152,59 +152,62 @@ public class Camunda7JobExecutorProperties {
   }
 
   /**
-   * How long a node holds the lock of a job it fetched, in milliseconds.
+   * How long a node holds the lock of a job it fetched.
    *
-   * @return The configured time, 300000 unless a deployment says otherwise
+   * @return The ISO-8601 duration as written, <code>PT5M</code> unless a deployment says
+   *         otherwise
    */
-  public int getLockTime() {
+  public String getLockTime() {
     return lockTime;
   }
 
   /**
    * How long a node holds the lock of a job it fetched.
    *
-   * @param lockTime At least 1 millisecond
+   * @param lockTime An ISO-8601 duration, at least one millisecond
    */
   public void setLockTime(
-      final int lockTime) {
+      final String lockTime) {
     this.lockTime = lockTime;
   }
 
   /**
-   * How long an idle job executor waits before it polls again, at first, in milliseconds.
+   * How long an idle job executor waits before it polls again, at first.
    *
-   * @return The configured time, 5000 unless a deployment says otherwise
+   * @return The ISO-8601 duration as written, <code>PT5S</code> unless a deployment says
+   *         otherwise
    */
-  public int getWaitTime() {
+  public String getWaitTime() {
     return waitTime;
   }
 
   /**
    * How long an idle job executor waits before it polls again, at first.
    *
-   * @param waitTime At least 1 millisecond
+   * @param waitTime An ISO-8601 duration, at least one millisecond
    */
   public void setWaitTime(
-      final int waitTime) {
+      final String waitTime) {
     this.waitTime = waitTime;
   }
 
   /**
-   * The longest wait of an idle job executor between two polls, in milliseconds.
+   * The longest wait of an idle job executor between two polls.
    *
-   * @return The configured time, 60000 unless a deployment says otherwise
+   * @return The ISO-8601 duration as written, <code>PT1M</code> unless a deployment says
+   *         otherwise
    */
-  public long getMaxWait() {
+  public String getMaxWait() {
     return maxWait;
   }
 
   /**
    * The longest wait of an idle job executor between two polls.
    *
-   * @param maxWait At least {@code wait-time}
+   * @param maxWait An ISO-8601 duration, at least {@code wait-time}
    */
   public void setMaxWait(
-      final long maxWait) {
+      final String maxWait) {
     this.maxWait = maxWait;
   }
 
@@ -228,41 +231,45 @@ public class Camunda7JobExecutorProperties {
   }
 
   /**
-   * How long the job executor waits after it lost a job to the lock of another node, at first,
-   * in milliseconds.
+   * How long the job executor waits after it lost a job to the lock of another node, at
+   * first.
    *
-   * @return The configured time, 0 (no backoff) unless a deployment says otherwise
+   * @return The ISO-8601 duration as written, <code>PT0S</code> unless a deployment says
+   *         otherwise
    */
-  public int getBackoffTime() {
+  public String getBackoffTime() {
     return backoffTime;
   }
 
   /**
-   * How long the job executor waits after it lost a job to the lock of another node, at first.
+   * How long the job executor waits after it lost a job to the lock of another node, at
+   * first.
    *
-   * @param backoffTime 0 or more milliseconds
+   * @param backoffTime An ISO-8601 duration, zero for no backoff
    */
   public void setBackoffTime(
-      final int backoffTime) {
+      final String backoffTime) {
     this.backoffTime = backoffTime;
   }
 
   /**
-   * The longest wait after lost locks, in milliseconds.
+   * The longest wait after lost locks.
    *
-   * @return The configured time, 0 unless a deployment says otherwise
+   * @return The ISO-8601 duration as written, <code>PT0S</code> unless a deployment says
+   *         otherwise
    */
-  public long getMaxBackoff() {
+  public String getMaxBackoff() {
     return maxBackoff;
   }
 
   /**
    * The longest wait after lost locks.
    *
-   * @param maxBackoff 0 or more milliseconds, and at least {@code backoff-time} where that is set
+   * @param maxBackoff An ISO-8601 duration, zero or more, and at least {@code backoff-time} where that
+   *          is set
    */
   public void setMaxBackoff(
-      final long maxBackoff) {
+      final String maxBackoff) {
     this.maxBackoff = maxBackoff;
   }
 

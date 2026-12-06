@@ -55,8 +55,8 @@ public class Camunda7EngineExtensionKeysTest {
                 + message);
         Assertions.assertTrue(
             message.contains("'quarkus.camunda.job-executor.generic-config.lock-time-in-millis': Write "
-                + "'vanillabp.adapters.c7.job-executor.lock-time' instead. The value is a number of milliseconds, "
-                + "as before."),
+                + "'vanillabp.adapters.c7.job-executor.lock-time' instead. Its value is an ISO-8601 duration now, "
+                + "not a number of milliseconds: write 'PT5M' for 300000."),
             () -> "a setter of the job executor with a key of the adapter is named: "
                 + message);
         Assertions.assertTrue(

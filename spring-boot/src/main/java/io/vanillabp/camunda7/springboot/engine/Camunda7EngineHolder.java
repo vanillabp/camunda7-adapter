@@ -48,7 +48,7 @@ import lombok.extern.slf4j.Slf4j;
  *   <li><b>Job executor:</b> the usual Spring way, a {@link SpringJobExecutor} on a
  *       {@link ThreadPoolTaskExecutor} of its own. The thread names contain the adapter
  *       id. The keys below <code>job-executor</code> size the pool (3 core threads, 10 at
- *       most and a queue of 10 by default) and say how jobs are fetched. The engine's default, the {@code DefaultJobExecutor}, would run raw,
+ *       most and a queue of 3 by default) and say how jobs are fetched. The engine's default, the {@code DefaultJobExecutor}, would run raw,
  *       unmanaged threads. Activation is DEFERRED. The engine is built with
  *       {@code jobExecutorActivate=false}. The deployment pipeline's
  *       {@code startWorkflowProcessing} starts the executor once the first workflow
@@ -141,13 +141,6 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
   private Camunda7JobExecutorLifecycle jobExecutorLifecycle;
 
   private ThreadPoolTaskExecutor taskExecutor;
-
-  /**
-   * How many acquired jobs wait for a free thread where
-   * <code>vanillabp.adapters.&lt;id&gt;.job-executor.queue-capacity</code> is not set. It is the
-   * size this adapter used before the key existed.
-   */
-  public static final int DEFAULT_QUEUE_CAPACITY = 10;
 
   private volatile boolean closed = false;
 
@@ -347,6 +340,9 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
     // value ends the start before any thread is made
     final var jobExecutorSettings = properties.getJobExecutor();
     io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.validate(adapterId, jobExecutorSettings);
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings
+        .connectionPoolWarning(adapterId, jobExecutorSettings, Camunda7ConnectionPoolSize.of(dataSource))
+        .ifPresent(log::warn);
 
     // the usual Spring job executor: SpringJobExecutor on a managed thread pool. The
     // engine's default DefaultJobExecutor runs raw threads and starts with the engine
@@ -354,10 +350,7 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
     this.taskExecutor.setThreadNamePrefix("vanillabp-camunda7-%s-jobs-".formatted(adapterId));
     this.taskExecutor.setCorePoolSize(jobExecutorSettings.getCorePoolSize());
     this.taskExecutor.setMaxPoolSize(jobExecutorSettings.getMaxPoolSize());
-    this.taskExecutor
-        .setQueueCapacity(jobExecutorSettings.getQueueCapacity() == null
-            ? DEFAULT_QUEUE_CAPACITY
-            : jobExecutorSettings.getQueueCapacity());
+    this.taskExecutor.setQueueCapacity(jobExecutorSettings.getQueueCapacity());
     this.taskExecutor.initialize();
     // an adapter id which may let its engine sleep needs the acquisition loop which asks
     // for the next due date. The executor itself installs that loop

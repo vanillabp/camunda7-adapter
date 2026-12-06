@@ -99,7 +99,8 @@
     {
       "name": "vanillabp.adapters.camunda7.job-executor.queue-capacity",
       "type": "java.lang.Integer",
-      "description": "How many acquired jobs wait for a free thread of the job executor. At least 1. Default: 10 on Spring Boot, 3 on Quarkus. Only the adapter level exists, because the setting belongs to the engine."
+      "description": "How many acquired jobs wait for a free thread of the job executor. At least 1. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 3
     },
     {
       "name": "vanillabp.adapters.camunda7.job-executor.max-jobs-per-acquisition",
@@ -109,21 +110,21 @@
     },
     {
       "name": "vanillabp.adapters.camunda7.job-executor.lock-time",
-      "type": "java.lang.Integer",
-      "description": "How long, in milliseconds, a node holds the lock of a job it fetched. After that time another node may fetch the job again. Only the adapter level exists, because the setting belongs to the engine.",
-      "defaultValue": 300000
+      "type": "java.lang.String",
+      "description": "How long a node holds the lock of a job it fetched. After that time another node may fetch the job again. It is an ISO-8601 duration such as 'PT5S'. A number without a unit ends the start. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": "PT5M"
     },
     {
       "name": "vanillabp.adapters.camunda7.job-executor.wait-time",
-      "type": "java.lang.Integer",
-      "description": "How long, in milliseconds, an idle job executor waits before it polls again, at first. While 'sleep-until-something-is-due' is on, the next due date decides the wait instead. Only the adapter level exists, because the setting belongs to the engine.",
-      "defaultValue": 5000
+      "type": "java.lang.String",
+      "description": "How long an idle job executor waits before it polls again, at first. While 'sleep-until-something-is-due' is on, the next due date decides the wait instead. It is an ISO-8601 duration such as 'PT5S'. A number without a unit ends the start. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": "PT5S"
     },
     {
       "name": "vanillabp.adapters.camunda7.job-executor.max-wait",
-      "type": "java.lang.Long",
-      "description": "The longest wait, in milliseconds, of an idle job executor between two polls. At least 'wait-time'. Only the adapter level exists, because the setting belongs to the engine.",
-      "defaultValue": 60000
+      "type": "java.lang.String",
+      "description": "The longest wait of an idle job executor between two polls. At least 'wait-time'. It is an ISO-8601 duration such as 'PT5S'. A number without a unit ends the start. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": "PT1M"
     },
     {
       "name": "vanillabp.adapters.camunda7.job-executor.wait-increase-factor",
@@ -133,15 +134,15 @@
     },
     {
       "name": "vanillabp.adapters.camunda7.job-executor.backoff-time",
-      "type": "java.lang.Integer",
-      "description": "How long, in milliseconds, the job executor waits after it lost a job to the lock of another node, at first. 0 means no backoff. Set 'max-backoff' as well. Only the adapter level exists, because the setting belongs to the engine.",
-      "defaultValue": 0
+      "type": "java.lang.String",
+      "description": "How long the job executor waits after it lost a job to the lock of another node, at first. PT0S means no backoff. Set 'max-backoff' as well. It is an ISO-8601 duration such as 'PT5S'. A number without a unit ends the start. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": "PT0S"
     },
     {
       "name": "vanillabp.adapters.camunda7.job-executor.max-backoff",
-      "type": "java.lang.Long",
-      "description": "The longest wait, in milliseconds, after lost locks. At least 'backoff-time'. Only the adapter level exists, because the setting belongs to the engine.",
-      "defaultValue": 0
+      "type": "java.lang.String",
+      "description": "The longest wait after lost locks. At least 'backoff-time'. It is an ISO-8601 duration such as 'PT5S'. A number without a unit ends the start. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": "PT0S"
     },
     {
       "name": "vanillabp.adapters.camunda7.job-executor.backoff-decrease-threshold",

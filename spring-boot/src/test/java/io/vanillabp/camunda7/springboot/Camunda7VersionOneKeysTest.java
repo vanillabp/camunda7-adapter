@@ -130,8 +130,10 @@ public class Camunda7VersionOneKeysTest {
           message);
     }
     Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.lock-time-in-millis': Write "
-        + "'vanillabp.adapters.c7.job-executor.lock-time' instead. The value is a number of milliseconds, as "
-        + "before."), message);
+        + "'vanillabp.adapters.c7.job-executor.lock-time' instead. Its value is an ISO-8601 duration now, not a "
+        + "number of milliseconds: write 'PT5M' for 300000."), message);
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.max-backoff': Write "
+        + "'vanillabp.adapters.c7.job-executor.max-backoff' instead. Its value is an ISO-8601 duration now"), message);
     Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.wait-time-in-millis': Write "
         + "'vanillabp.adapters.c7.job-executor.wait-time' instead."), message);
     Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.backoff-time-in-millis': Write "

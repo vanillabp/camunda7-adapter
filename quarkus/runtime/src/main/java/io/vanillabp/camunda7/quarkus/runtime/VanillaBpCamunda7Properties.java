@@ -523,25 +523,34 @@ public interface VanillaBpCamunda7Properties {
     Optional<Integer> maxJobsPerAcquisition();
 
     /**
-     * How long a node holds the lock of a job it fetched. The default is 300000.
+     * How long a node holds the lock of a job it fetched, as an ISO-8601 duration. The default is
+     * PT5M.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
      *
-     * @return The configured milliseconds, empty for the default
+     * @return The duration as written, empty for the default
      */
-    Optional<Integer> lockTime();
+    Optional<String> lockTime();
 
     /**
-     * How long an idle job executor waits before it polls again, at first. The default is 5000.
+     * How long an idle job executor waits before it polls again, at first, as an ISO-8601
+     * duration. The default is PT5S.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
      *
-     * @return The configured milliseconds, empty for the default
+     * @return The duration as written, empty for the default
      */
-    Optional<Integer> waitTime();
+    Optional<String> waitTime();
 
     /**
-     * The longest wait of an idle job executor between two polls. The default is 60000.
+     * The longest wait of an idle job executor between two polls, as an ISO-8601 duration. The
+     * default is PT1M.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
      *
-     * @return The configured milliseconds, empty for the default
+     * @return The duration as written, empty for the default
      */
-    Optional<Long> maxWait();
+    Optional<String> maxWait();
 
     /**
      * By how much the wait and the backoff grow from one cycle to the next. The default is 2.
@@ -552,18 +561,22 @@ public interface VanillaBpCamunda7Properties {
 
     /**
      * How long the job executor waits after it lost a job to the lock of another node, at first.
-     * The default is 0, which means no backoff.
+     * It is an ISO-8601 duration. The default is PT0S, which means no backoff.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
      *
-     * @return The configured milliseconds, empty for the default
+     * @return The duration as written, empty for the default
      */
-    Optional<Integer> backoffTime();
+    Optional<String> backoffTime();
 
     /**
-     * The longest wait after lost locks. The default is 0.
+     * The longest wait after lost locks, as an ISO-8601 duration. The default is PT0S.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
      *
-     * @return The configured milliseconds, empty for the default
+     * @return The duration as written, empty for the default
      */
-    Optional<Long> maxBackoff();
+    Optional<String> maxBackoff();
 
     /**
      * After how many cycles without a lost lock the backoff gets shorter again. The default is

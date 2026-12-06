@@ -17,12 +17,12 @@ vanillabp:
         max-pool-size: 20
         queue-capacity: 50
         max-jobs-per-acquisition: 7
-        lock-time: 60000
-        wait-time: 2000
-        max-wait: 30000
+        lock-time: PT1M
+        wait-time: PT2S
+        max-wait: PT30S
         wait-increase-factor: 1.5
-        backoff-time: 100
-        max-backoff: 5000
+        backoff-time: PT0.1S
+        max-backoff: PT5S
         backoff-decrease-threshold: 50
         acquire-by-priority: true
         prefer-timer-jobs: true

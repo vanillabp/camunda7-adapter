@@ -524,17 +524,17 @@ settings:
       - names: [camunda.bpm.job-execution.max-jobs-per-acquisition]
         key: vanillabp.adapters.<id>.job-executor.max-jobs-per-acquisition
       - names: [camunda.bpm.job-execution.lock-time-in-millis]
-        key: vanillabp.adapters.<id>.job-executor.lock-time
+        key: vanillabp.adapters.<id>.job-executor.lock-time (an ISO-8601 duration now, 'PT5M' for 300000)
       - names: [camunda.bpm.job-execution.wait-time-in-millis]
-        key: vanillabp.adapters.<id>.job-executor.wait-time
+        key: vanillabp.adapters.<id>.job-executor.wait-time (an ISO-8601 duration now, 'PT5S' for 5000)
       - names: [camunda.bpm.job-execution.max-wait]
-        key: vanillabp.adapters.<id>.job-executor.max-wait
+        key: vanillabp.adapters.<id>.job-executor.max-wait (an ISO-8601 duration now, 'PT1M' for 60000)
       - names: [camunda.bpm.job-execution.wait-increase-factor]
         key: vanillabp.adapters.<id>.job-executor.wait-increase-factor
       - names: [camunda.bpm.job-execution.backoff-time-in-millis]
-        key: vanillabp.adapters.<id>.job-executor.backoff-time
+        key: vanillabp.adapters.<id>.job-executor.backoff-time (an ISO-8601 duration now, 'PT0.1S' for 100)
       - names: [camunda.bpm.job-execution.max-backoff]
-        key: vanillabp.adapters.<id>.job-executor.max-backoff
+        key: vanillabp.adapters.<id>.job-executor.max-backoff (an ISO-8601 duration now, 'PT5S' for 5000)
       - names: [camunda.bpm.job-execution.backoff-decrease-threshold]
         key: vanillabp.adapters.<id>.job-executor.backoff-decrease-threshold
       - names: [camunda.bpm.job-executor-acquire-by-priority]

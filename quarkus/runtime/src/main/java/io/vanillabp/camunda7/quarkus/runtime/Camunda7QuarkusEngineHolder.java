@@ -193,6 +193,9 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
     // the keys of the job executor are checked before anything is built from them
     final var jobExecutorSettings = properties.getJobExecutor();
     io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.validate(adapterId, jobExecutorSettings);
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings
+        .connectionPoolWarning(adapterId, jobExecutorSettings, maxConnectionsOf(dataSource))
+        .ifPresent(log::warn);
     // an adapter id which may let its engine sleep needs the acquisition loop which asks
     // for the next due date. The executor itself installs that loop. Without the sleep it is
     // the executor the engine would build itself. The adapter builds it here, so that the
@@ -453,6 +456,33 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
     jobExecutorLifecycle.shutdown();
     processEngine.close();
     log.info("Camunda7[{}]: engine closed", adapterId);
+
+  }
+
+
+  /**
+   * The most connections the engine's datasource opens, for the warning about a job executor
+   * with more threads than that.
+   *
+   * @param dataSource The Agroal datasource the engine runs on
+   * @return Agroal's maximum pool size, empty if the datasource cannot say it
+   */
+  static java.util.OptionalInt maxConnectionsOf(
+      final AgroalDataSource dataSource) {
+
+    try {
+      final var maxSize = dataSource
+          .getConfiguration()
+          .connectionPoolConfiguration()
+          .maxSize();
+      return maxSize > 0
+          ? java.util.OptionalInt.of(maxSize)
+          : java.util.OptionalInt.empty();
+    } catch (RuntimeException e) {
+      // a datasource which cannot describe its pool gives no number, and a guess would be a
+      // wrong warning
+      return java.util.OptionalInt.empty();
+    }
 
   }
 

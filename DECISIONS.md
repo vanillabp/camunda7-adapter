@@ -2819,7 +2819,8 @@ This is an addendum to decision 18 and to decision 61.
 #### What was wrong
 
 The adapter builds the job executor itself. It gave the thread pool a fixed size: 3 core threads,
-10 at most, and a queue of 10 on Spring Boot or 3 on Quarkus. How the job executor fetches, locks
+10 at most, and a queue of 10 on Spring Boot or 3 on Quarkus. Version 1 had a queue of 3 on Spring
+Boot as well, because Camunda's starter built the pool, and nothing said why the 10 came in. How the job executor fetches, locks
 and orders jobs stayed at the engine's defaults. `client-configuration-inventory.yml` answered all
 of this with `not-supported` or `set-by-adapter`. Its reason was that the adapter is built and
 tested with the defaults of the engine. That reason is test effort, not a technical reason. And an
@@ -2837,13 +2838,34 @@ Boot and on Quarkus:
 - the order of jobs: `acquire-by-priority`, `prefer-timer-jobs`, `priority-range-min`,
   `priority-range-max`.
 
-They are settings of the whole engine, so only the adapter level exists. Times are numbers of
-milliseconds, as in the engine and in the keys of version 1.
+They are settings of the whole engine, so only the adapter level exists. They stay one block below
+`job-executor` and do not become keys of their own next to the others: there are fifteen of them,
+and a fork adds its own to the same block, such as Operaton's `acquire-with-skip-locked`.
 
-Every default is what the adapter did before. For fetching and order that is the engine's own
-default. For the pool it is what each platform builds: 3, 10 and a queue of 10 on Spring Boot, 3,
-10 and a queue of 3 on Quarkus, where the engine's `DefaultJobExecutor` builds the pool. The two
-queues stay different on purpose, because a default does not change in this story.
+The times `lock-time`, `wait-time`, `max-wait`, `backoff-time` and `max-backoff` are ISO-8601
+durations such as `PT5M`, like every other duration of VanillaBP: `max-task-age` and `retention`
+of the platform, `job-timeout` and `retry-backoff` of the Camunda 8 adapter, and
+`history-time-to-live` here. The adapter binds them as text and parses them itself with
+`Duration.parse`, on both platforms. A number without a unit ends the start, because Spring Boot
+would read it as milliseconds and Quarkus as seconds, and nobody would see which. The message shows
+the ISO form of the number read as milliseconds, which is what the keys of version 1 counted.
+Spring Boot's simple form, such as `5s`, ends the start too, with its ISO form, so that one form
+works on both platforms and the docs show only that one. The engine counts milliseconds in an `int`
+(`lock-time`, `wait-time`, `backoff-time`) or a `long` (`max-wait`, `max-backoff`), so a duration
+which does not fit, which has a part of a millisecond, or which is zero or negative where that does
+not work, ends the start as well.
+
+Every default is the engine's own, and the pool is the one Camunda's Spring Boot starter of
+version 1 built: 3 core threads, 10 at most and a queue of 3. This is the default on both
+platforms. On Quarkus the engine's `DefaultJobExecutor` built that pool already. On Spring Boot
+the queue goes back from 10 to 3, so nothing changes for an application which comes from version 1.
+
+The start warns when `max-pool-size` is larger than the most connections the engine's datasource
+opens, read from HikariCP on Spring Boot and from Agroal on Quarkus. Each job holds one connection
+of the engine's transaction while it runs, so a thread above the size of the connection pool waits
+for a connection instead of working, and keeps the application's own requests waiting. That is
+legal, so it is a warning and not the end of the start. A datasource which does not say its size
+gets no warning, because a guess would be a wrong one.
 
 The values are checked before the pool exists. All wrong values are named at once, each with what
 to write: a number below 1 where at least one thread or job is needed, a negative backoff,
@@ -2928,7 +2950,9 @@ against the sleep:
 - `UPGRADE.md`, the sections on the keys of the starter and on the job executor
 - wiki page *Configuration*, section "The job executor"
 - the tests `Camunda7JobExecutorSettingsTest` and `Camunda7AcquireByPriorityWhileSleepingTest`
-  (core), and `Camunda7JobExecutorKeysTest` (Spring Boot and Quarkus)
+  (core), `Camunda7JobExecutorKeysTest` (Spring Boot and Quarkus), and on Quarkus
+  `Camunda7JobExecutorTimeWithoutUnitTest`, `Camunda7JobExecutorPoolWarningTest` and
+  `Camunda7QuarkusEngineHolderPoolSizeTest`
 - the Operaton and CIB seven adapters get the same keys through the sync. Each of them keeps its
   own inventory and decision log.
 

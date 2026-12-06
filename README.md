@@ -136,19 +136,19 @@ vanillabp:
       allow-plugins-to-change-adapter-settings: true
       # OPTIONAL: the job executor of this engine. Only the adapter level exists.
       # Every default is what the adapter did before these keys existed. Times
-      # are in milliseconds. See 'The job executor and its keys' below.
+      # are ISO-8601 durations, and a number without a unit ends the start. See
+      # 'The job executor and its keys' below.
       job-executor:
         core-pool-size: 3
         max-pool-size: 10
-        # default: 10 on Spring Boot, 3 on Quarkus
-        queue-capacity: 10
+        queue-capacity: 3
         max-jobs-per-acquisition: 3
-        lock-time: 300000
-        wait-time: 5000
-        max-wait: 60000
+        lock-time: PT5M
+        wait-time: PT5S
+        max-wait: PT1M
         wait-increase-factor: 2
-        backoff-time: 0
-        max-backoff: 0
+        backoff-time: PT0S
+        max-backoff: PT0S
         backoff-decrease-threshold: 100
         acquire-by-priority: false
         prefer-timer-jobs: false
@@ -259,10 +259,19 @@ tests what the startup says about a missing delivery log in each mode.
 
 The keys below `vanillabp.adapters.<id>.job-executor` set the thread pool of the job executor,
 how it fetches and locks jobs, and in which order. They belong to the whole engine, so they exist
-at the adapter level only. Every default is what the adapter did before the keys existed: the
-engine's own default for fetching and order, and for the pool what each platform builds. Spring
-Boot builds a `ThreadPoolTaskExecutor` with 3 core threads, 10 at most and a queue of 10. On
-Quarkus the engine's `DefaultJobExecutor` builds its own pool with 3, 10 and a queue of 3.
+at the adapter level only. The keys form one block, because there are fifteen of them and a fork
+may add its own, such as Operaton's `acquire-with-skip-locked`. Every default is the engine's own,
+and the pool is the one Camunda's Spring Boot starter of version 1 built: 3 core threads, 10 at
+most and a queue of 3, on both platforms. Spring Boot builds a `ThreadPoolTaskExecutor` of that
+size, and on Quarkus the engine's `DefaultJobExecutor` builds its own.
+
+The times `lock-time`, `wait-time`, `max-wait`, `backoff-time` and `max-backoff` are ISO-8601
+durations such as `PT5M`, as every other duration of VanillaBP. The adapter reads them as text and
+parses them itself. Spring Boot would read a number without a unit as milliseconds and Quarkus as
+seconds, so such a number ends the start, and the message shows the ISO form it probably meant
+(`PT5M` for `300000`). Spring Boot's simple form, such as `5s`, ends the start as well, with its
+ISO form, so the docs show one form only. A duration which does not fit the engine's type of
+milliseconds ends the start too.
 
 `Camunda7JobExecutorSettings` checks the values before the pool exists. It names every wrong value
 at once and says what to write: a number below 1 where at least 1 thread or job is needed,
@@ -271,6 +280,11 @@ at once and says what to write: a number below 1 where at least 1 thread or job 
 `priority-range-max`, and a priority range without `acquire-by-priority: true`, which the engine
 would ignore. A value of the wrong type ends the start through Spring Boot's or Quarkus' own
 binding, which names the key.
+
+The start warns when `max-pool-size` is larger than the pool of the engine's datasource: HikariCP's
+maximum pool size on Spring Boot, Agroal's maximum size on Quarkus. Each job holds one connection
+while it runs, so the threads above that size wait for a connection. A datasource of another kind
+says nothing about its size, and then the adapter says nothing either.
 
 A key of the job executor is a setting of the application, not one the adapter sets on its own.
 So an engine plugin may change it, without

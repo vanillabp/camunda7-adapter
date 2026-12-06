@@ -1,5 +1,7 @@
 package io.vanillabp.camunda7.springboot.it;
 
+import javax.sql.DataSource;
+
 import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.camunda.bpm.engine.spring.components.jobexecutor.SpringJobExecutor;
 import org.junit.jupiter.api.Assertions;
@@ -9,12 +11,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import io.vanillabp.camunda7.springboot.Camunda7AdapterConfiguration;
 import io.vanillabp.camunda7.springboot.engine.Camunda7EngineHolder;
 import io.vanillabp.camunda7.springboot.processservice.Camunda7ProcessServiceConfiguration;
 import io.vanillabp.integration.processservice.SpringBootMigrationAdapterAutoConfiguration;
+import io.vanillabp.integration.test.utils.CapturedOutput;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 import io.vanillabp.integration.workflowmodule.WorkflowModuleAutoConfiguration;
 
@@ -84,8 +88,8 @@ public class Camunda7JobExecutorKeysTest {
           final var pool = threadPoolOf(configuration);
           Assertions.assertEquals(3, pool.getCorePoolSize());
           Assertions.assertEquals(10, pool.getMaxPoolSize());
-          Assertions.assertEquals(Camunda7EngineHolder.DEFAULT_QUEUE_CAPACITY, pool.getQueueCapacity());
-          Assertions.assertEquals(10, pool.getQueueCapacity());
+          // as Camunda's starter of version 1 and the engine on Quarkus
+          Assertions.assertEquals(3, pool.getQueueCapacity());
           final var jobExecutor = configuration.getJobExecutor();
           Assertions.assertEquals(3, jobExecutor.getMaxJobsPerAcquisition());
           Assertions.assertEquals(300000, jobExecutor.getLockTimeInMillis());
@@ -117,17 +121,17 @@ public class Camunda7JobExecutorKeysTest {
             KEY
                 + "max-jobs-per-acquisition=7",
             KEY
-                + "lock-time=60000",
+                + "lock-time=PT1M",
             KEY
-                + "wait-time=2000",
+                + "wait-time=PT2S",
             KEY
-                + "max-wait=30000",
+                + "max-wait=PT30S",
             KEY
                 + "wait-increase-factor=1.5",
             KEY
-                + "backoff-time=100",
+                + "backoff-time=PT0.1S",
             KEY
-                + "max-backoff=5000",
+                + "max-backoff=PT5S",
             KEY
                 + "backoff-decrease-threshold=50",
             KEY
@@ -200,6 +204,93 @@ public class Camunda7JobExecutorKeysTest {
   }
 
   @Test
+  @DisplayName("a time without a unit ends the start, although Spring Boot would read it as milliseconds")
+  public void aTimeWithoutAUnitEndsTheStart() {
+
+    this.contextRunner
+        .withPropertyValues(
+            "spring.config.location=classpath:application.yaml",
+            "spring.datasource.url=jdbc:h2:mem:c7-job-executor-bare;DB_CLOSE_DELAY=-1",
+            KEY
+                + "lock-time=300000",
+            KEY
+                + "wait-time=5s")
+        .run(context -> {
+
+          Assertions.assertNotNull(context.getStartupFailure(), "the start should end");
+          final var message = rootMessageOf(context.getStartupFailure());
+          Assertions.assertTrue(
+              message.contains("'"
+                  + KEY
+                  + "lock-time' is 300000, a number without a unit. Spring Boot would read it as milliseconds "
+                  + "and Quarkus as seconds, so VanillaBP reads neither. Write an ISO-8601 duration: 'PT5M' if "
+                  + "you meant 300000 milliseconds."),
+              message);
+          // Spring Boot's own simple form is not taken either, so the docs show one form only
+          Assertions.assertTrue(
+              message.contains("'"
+                  + KEY
+                  + "wait-time' is '5s'. Write it as an ISO-8601 duration: 'PT5S'."),
+              message);
+
+        });
+
+  }
+
+  @Test
+  @DisplayName("more job threads than connections in Spring Boot's HikariCP pool are warned about")
+  public void moreThreadsThanConnectionsAreWarnedAbout(
+      final CapturedOutput output) {
+
+    this.contextRunner
+        .withPropertyValues(
+            "spring.config.location=classpath:application.yaml",
+            "spring.datasource.url=jdbc:h2:mem:c7-job-executor-pool;DB_CLOSE_DELAY=-1",
+            "spring.datasource.hikari.maximum-pool-size=6",
+            KEY
+                + "max-pool-size=8")
+        .run(context -> {
+
+          Assertions.assertNull(context.getStartupFailure(), "a warning does not end the start");
+          Assertions.assertTrue(
+              output
+                  .getAllOfThisTest()
+                  .contains("Camunda 7 adapter 'c7': '"
+                      + KEY
+                      + "max-pool-size' is 8, but the datasource of the engine opens at most 6 connections."),
+              output::getAllOfThisTest);
+
+        });
+
+  }
+
+  @Test
+  @DisplayName("a pool whose size cannot be read gets no warning")
+  public void aPoolWhoseSizeCannotBeReadGetsNoWarning(
+      final CapturedOutput output) {
+
+    this.contextRunner
+        .withBean(
+            DataSource.class,
+            () -> new SimpleDriverDataSource(new org.h2.Driver(), "jdbc:h2:mem:c7-job-executor-no-pool;DB_CLOSE_DELAY=-1"))
+        .withPropertyValues(
+            "spring.config.location=classpath:application.yaml",
+            KEY
+                + "max-pool-size=500")
+        .run(context -> {
+
+          Assertions.assertNull(context.getStartupFailure(), "context should start");
+          Assertions.assertFalse(
+              output
+                  .getAllOfThisTest()
+                  .contains("but the datasource of the engine opens at most"),
+              output::getAllOfThisTest);
+
+        });
+
+  }
+
+  @Test
   @DisplayName("a value of the wrong type ends the start and names the key")
   public void aValueOfTheWrongTypeEndsTheStart() {
 
@@ -208,7 +299,7 @@ public class Camunda7JobExecutorKeysTest {
             "spring.config.location=classpath:application.yaml",
             "spring.datasource.url=jdbc:h2:mem:c7-job-executor-type;DB_CLOSE_DELAY=-1",
             KEY
-                + "lock-time=5m")
+                + "max-jobs-per-acquisition=three")
         .run(context -> {
 
           Assertions.assertNotNull(context.getStartupFailure(), "the start should end");
@@ -221,7 +312,7 @@ public class Camunda7JobExecutorKeysTest {
             failure = failure.getCause();
           }
           Assertions.assertTrue(messages.toString().contains(KEY
-              + "lock-time"), messages::toString);
+              + "max-jobs-per-acquisition"), messages::toString);
 
         });
 
