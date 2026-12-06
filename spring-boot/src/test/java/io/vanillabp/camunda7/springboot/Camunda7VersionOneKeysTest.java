@@ -57,10 +57,23 @@ public class Camunda7VersionOneKeysTest {
       final boolean engineExternalTaskClientIsPresent,
       final String... propertyNames) {
 
+    return messageFor(engineStarterName, adapterIds, webappsModuleIsPresent, engineExternalTaskClientIsPresent,
+        Map.of(), propertyNames);
+
+  }
+
+  private static String messageFor(
+      final String engineStarterName,
+      final List<String> adapterIds,
+      final boolean webappsModuleIsPresent,
+      final boolean engineExternalTaskClientIsPresent,
+      final Map<String, String> replacedKeys,
+      final String... propertyNames) {
+
     try {
       // Camunda7ExternalTaskClientVersionOneKeysTest holds the keys of Camunda's external task client
       Camunda7VersionOneKeys.endTheStartOnStarterKeys(engineStarterName, adapterIds, List.of(propertyNames),
-          webappsModuleIsPresent, false, engineExternalTaskClientIsPresent);
+          webappsModuleIsPresent, false, engineExternalTaskClientIsPresent, replacedKeys);
       return null;
     } catch (final IllegalStateException e) {
       return e.getMessage();
@@ -395,6 +408,45 @@ public class Camunda7VersionOneKeysTest {
         + "camunda7-adapter-spring-boot-webapps on the classpath, or remove it."), message);
     Assertions.assertTrue(message.contains("  - 'camunda.bpm.enabled': VanillaBP builds an engine"), message);
     Assertions.assertFalse(message.contains("belong to the Spring Boot starter of the"), message);
+
+  }
+
+  @Test
+  @DisplayName("A starter key which a fork's key replaces names that key, below both prefixes and in every spelling")
+  public void aReplacedKeyNamesTheKeyOfTheFork() {
+
+    final var message = messageFor("operaton", List.of("op"), false, false, Map.of(
+        "job-executor-acquire-with-skip-locked", "job-executor.acquire-with-skip-locked"),
+        "operaton.bpm.job-executor-acquire-with-skip-locked", "camunda.bpm.jobExecutorAcquireWithSkipLocked",
+        "OPERATON_BPM_JOB_EXECUTOR_ACQUIRE_WITH_SKIP_LOCKED", "operaton.bpm.job-executor-acquire-by-priority",
+        "operaton.bpm.job-executor-acquire-with-skip-lock");
+
+    final var newKey = ": Write 'vanillabp.adapters.op.job-executor.acquire-with-skip-locked' instead.";
+    Assertions.assertNotNull(message);
+    Assertions.assertTrue(message.contains("  - 'operaton.bpm.job-executor-acquire-with-skip-locked'"
+        + newKey), message);
+    Assertions.assertTrue(message.contains("  - 'camunda.bpm.jobExecutorAcquireWithSkipLocked'"
+        + newKey), message);
+    Assertions.assertTrue(message.contains("  - 'OPERATON_BPM_JOB_EXECUTOR_ACQUIRE_WITH_SKIP_LOCKED'"
+        + newKey), message);
+    // the rules of the adapter stay as they are, and a key which is only similar is unknown
+    Assertions.assertTrue(message.contains("  - 'operaton.bpm.job-executor-acquire-by-priority': Write "
+        + "'vanillabp.adapters.op.job-executor.acquire-by-priority' instead."), message);
+    Assertions.assertTrue(message.contains("  - 'operaton.bpm.job-executor-acquire-with-skip-lock': Nothing in "
+        + "VanillaBP 2 reads this key."), message);
+
+  }
+
+  @Test
+  @DisplayName("A starter key which a fork's key replaces ends the start if the adapter has a hint for it")
+  public void aReplacedKeyWithAHintOfTheAdapterEndsTheStart() {
+
+    final var message = messageFor("camunda", List.of("c7"), false, false, Map.of("history-level",
+        "history-of-the-fork"));
+
+    Assertions.assertEquals("The additional key 'history-of-the-fork' replaces the starter key 'history-level'. "
+        + "The adapter already says what to write instead of that key. Remove it from the keys which "
+        + "'history-of-the-fork' replaces.", message);
 
   }
 

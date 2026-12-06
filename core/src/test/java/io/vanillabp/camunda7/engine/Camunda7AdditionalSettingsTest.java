@@ -184,10 +184,18 @@ public class Camunda7AdditionalSettingsTest {
     }, getClass()
         .getClassLoader())) {
       final var implementations = Camunda7AdditionalSettings.load(classLoader);
-      assertEquals(1, implementations.size());
-      assertEquals(java.util.Set.of(EXCLUSIVE), Camunda7AdditionalSettings.namesOf(implementations));
+      assertEquals(1, implementations
+          .stream()
+          .filter(Camunda7ExclusiveAcquisitionKeys.class::isInstance)
+          .count());
+      assertTrue(Camunda7AdditionalSettings.namesOf(implementations).contains(EXCLUSIVE));
     }
-    assertEquals(List.of(), Camunda7AdditionalSettings.load(getClass().getClassLoader()));
+    // a fork registers its own implementation in this module, so the class path of this module
+    // may name one. It must not name the test's implementation, which only the folder names
+    assertTrue(Camunda7AdditionalSettings
+        .load(getClass().getClassLoader())
+        .stream()
+        .noneMatch(Camunda7ExclusiveAcquisitionKeys.class::isInstance));
 
   }
 
@@ -210,6 +218,85 @@ public class Camunda7AdditionalSettingsTest {
     assertTrue(twice
         .getMessage()
         .contains("is declared by"), twice.getMessage());
+
+  }
+
+  @Test
+  @DisplayName("a key names the keys of the starter and of the Quarkus extension it replaces")
+  public void aKeyNamesTheKeysItReplaces() {
+
+    final var implementations = List.<Camunda7AdditionalKeys>of(new Camunda7ExclusiveAcquisitionKeys());
+    assertEquals(Map.of("job-executor-acquire-exclusive-over-process-hierarchies", EXCLUSIVE),
+        Camunda7AdditionalSettings.replacedStarterKeysOf(implementations));
+    assertEquals(Map.of("generic-config.job-executor-acquire-exclusive-over-process-hierarchies", EXCLUSIVE),
+        Camunda7AdditionalSettings.replacedExtensionKeysOf(implementations));
+    assertEquals(Map.of(), Camunda7AdditionalSettings.replacedStarterKeysOf(List.of(keysNamed("text"))));
+
+    final var key = Camunda7AdditionalKey.ofString("text");
+    assertEquals(List.of("a", "b"), key
+        .replacesStarterKey("a")
+        .replacesStarterKey("b")
+        .replacedStarterKeys());
+    assertEquals(List.of(), key.replacedStarterKeys(), "the key it was made from stays as it is");
+
+  }
+
+  @Test
+  @DisplayName("an old key which two keys replace ends the start, written with or without dashes")
+  public void anOldKeyReplacedTwiceEndsTheStart() {
+
+    final var starterKeyTwice = assertThrows(
+        IllegalStateException.class,
+        () -> Camunda7AdditionalSettings.replacedStarterKeysOf(List.of(new Camunda7ExclusiveAcquisitionKeys(),
+            keysOf(Camunda7AdditionalKey
+                .ofBoolean("other")
+                .replacesStarterKey("jobexecutor-acquire-exclusive-over-process-hierarchies")))));
+    assertTrue(starterKeyTwice
+        .getMessage()
+        .contains("The starter key 'jobexecutor-acquire-exclusive-over-process-hierarchies' is replaced by '"
+            + EXCLUSIVE
+            + "' of "
+            + Camunda7ExclusiveAcquisitionKeys.class.getName()
+            + " and by 'other' of "),
+        starterKeyTwice.getMessage());
+    assertTrue(starterKeyTwice
+        .getMessage()
+        .endsWith("Let only one of them replace it."), starterKeyTwice.getMessage());
+
+    final var extensionKeyTwice = assertThrows(
+        IllegalStateException.class,
+        () -> Camunda7AdditionalSettings.replacedExtensionKeysOf(List.of(new Camunda7ExclusiveAcquisitionKeys(),
+            keysOf(Camunda7AdditionalKey
+                .ofBoolean("other")
+                .replacesExtensionKey("generic-config.job-executor-acquire-exclusive-over-process-hierarchies")))));
+    assertTrue(extensionKeyTwice
+        .getMessage()
+        .contains("The Quarkus extension key 'generic-config.job-executor-acquire-exclusive-over-process-hierarchies' "
+            + "is replaced by '"),
+        extensionKeyTwice.getMessage());
+
+  }
+
+  @Test
+  @DisplayName("a replaced key is written below the prefix of the starter or of the extension")
+  public void aReplacedKeyIsWrittenBelowItsPrefix() {
+
+    final var key = Camunda7AdditionalKey.ofBoolean("job-executor.acquire-with-skip-locked");
+    final var withStarterPrefix = assertThrows(
+        IllegalArgumentException.class,
+        () -> key.replacesStarterKey("operaton.bpm.job-executor-acquire-with-skip-locked"));
+    assertEquals("The additional key 'job-executor.acquire-with-skip-locked' replaces the starter key "
+        + "'operaton.bpm.job-executor-acquire-with-skip-locked'. Write it below '<name>.bpm.', in lower case with "
+        + "dashes, such as 'job-executor-acquire-with-skip-locked'.", withStarterPrefix.getMessage());
+    assertThrows(IllegalArgumentException.class, () -> key.replacesStarterKey("jobExecutorAcquireWithSkipLocked"));
+    final var withExtensionPrefix = assertThrows(
+        IllegalArgumentException.class,
+        () -> key.replacesExtensionKey("quarkus.operaton.generic-config.job-executor-acquire-with-skip-locked"));
+    assertEquals("The additional key 'job-executor.acquire-with-skip-locked' replaces the Quarkus extension key "
+        + "'quarkus.operaton.generic-config.job-executor-acquire-with-skip-locked'. Write it below "
+        + "'quarkus.<name>.', in lower case with dashes, such as "
+        + "'generic-config.job-executor-acquire-with-skip-locked'.", withExtensionPrefix.getMessage());
+    assertThrows(IllegalArgumentException.class, () -> key.replacesExtensionKey("generic-config..x"));
 
   }
 
@@ -238,11 +325,18 @@ public class Camunda7AdditionalSettingsTest {
   private static Camunda7AdditionalKeys keysNamed(
       final String name) {
 
+    return keysOf(Camunda7AdditionalKey.ofString(name));
+
+  }
+
+  private static Camunda7AdditionalKeys keysOf(
+      final Camunda7AdditionalKey key) {
+
     return new Camunda7AdditionalKeys() {
 
       @Override
       public List<Camunda7AdditionalKey> keys() {
-        return List.of(Camunda7AdditionalKey.ofString(name));
+        return List.of(key);
       }
 
       @Override

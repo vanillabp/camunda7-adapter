@@ -24,7 +24,8 @@ import io.vanillabp.integration.workflowmodule.WorkflowModuleAutoConfiguration;
  * A key a fork adds in files of its own, on a booted Spring Boot application. The fork's class is
  * {@link Camunda7ExclusiveAcquisitionKeys} here, and its line in <code>META-INF/services</code> is
  * written by the test: the value reaches the engine, a wrong value ends the start with its message,
- * and a key next to it which nobody declares still ends the start.
+ * and a key next to it which nobody declares still ends the start. A key of the engine's starter
+ * which the fork's key replaces ends the start with a hint which names the fork's key.
  * <p>
  * The test writes the line in <code>META-INF/services</code> itself, with a file name taken from
  * the class. A file in the test resources would keep its name in a fork, while the sync renames
@@ -62,6 +63,21 @@ public class Camunda7AdditionalKeysTest {
             "META-INF/services/"
                 + Camunda7AdditionalKeys.class.getName(),
             Camunda7ExclusiveAcquisitionKeys.class.getName())
+        .build();
+
+  }
+
+  /** An application whose class path names two forks' classes which replace the same old keys. */
+  private static SpringBootTestApplication withTwoKeysReplacingTheSameKey() throws IOException {
+
+    return SpringBootTestApplication
+        .builder()
+        .addResource(
+            "META-INF/services/"
+                + Camunda7AdditionalKeys.class.getName(),
+            Camunda7ExclusiveAcquisitionKeys.class.getName()
+                + "\n"
+                + Camunda7CompetingAcquisitionKeys.class.getName())
         .build();
 
   }
@@ -182,6 +198,102 @@ public class Camunda7AdditionalKeysTest {
           Assertions.assertTrue(messagesOf(context.getStartupFailure()).contains(KEY));
 
         });
+
+  }
+
+  @Test
+  @DisplayName("a starter key which the fork's key replaces ends the start and names the fork's key")
+  public void aReplacedStarterKeyNamesTheForksKey() throws IOException {
+
+    final var replaced = "camunda.bpm."
+        + Camunda7ExclusiveAcquisitionKeys.REPLACED_STARTER_KEY;
+    try (var application = withTheForksKey()) {
+      contextRunnerOf(application)
+          .withPropertyValues(
+              "spring.config.location=classpath:application.yaml",
+              "spring.datasource.url=jdbc:h2:mem:c7-additional-keys-replaced;DB_CLOSE_DELAY=-1",
+              replaced
+                  + "=true")
+          .run(context -> {
+
+            Assertions.assertNotNull(context.getStartupFailure(), "the start should end");
+            final var message = messagesOf(context.getStartupFailure());
+            Assertions.assertTrue(message.contains("'"
+                + replaced
+                + "': Write '"
+                + KEY
+                + "' instead."), message);
+
+          });
+    }
+
+  }
+
+  @Test
+  @DisplayName("without the fork's class on the class path a replaced starter key is one nobody reads")
+  public void withoutTheForkAReplacedStarterKeyIsUnknown() {
+
+    final var replaced = "camunda.bpm."
+        + Camunda7ExclusiveAcquisitionKeys.REPLACED_STARTER_KEY;
+    new ApplicationContextRunner()
+        .withInitializer(new ConfigDataApplicationContextInitializer())
+        .withConfiguration(
+            AutoConfigurations.of(
+                org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration.class,
+                org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration.class,
+                Camunda7AdapterConfiguration.class,
+                Camunda7ProcessServiceConfiguration.class,
+                WorkflowModuleAutoConfiguration.class,
+                SpringBootMigrationAdapterAutoConfiguration.class))
+        .withPropertyValues(
+            "spring.config.location=classpath:application.yaml",
+            "spring.datasource.url=jdbc:h2:mem:c7-additional-keys-replaced-none;DB_CLOSE_DELAY=-1",
+            replaced
+                + "=true")
+        .run(context -> {
+
+          Assertions.assertNotNull(context.getStartupFailure(), "the start should end");
+          final var message = messagesOf(context.getStartupFailure());
+          Assertions.assertTrue(message.contains("'"
+              + replaced
+              + "': Nothing in VanillaBP 2 reads this key."), message);
+          Assertions.assertFalse(message.contains("'"
+              + replaced
+              + "': Write '"
+              + KEY
+              + "' instead."), message);
+
+        });
+
+  }
+
+  @Test
+  @DisplayName("two forks' keys which replace the same old key end the start")
+  public void twoKeysReplacingTheSameKeyEndTheStart() throws IOException {
+
+    try (var application = withTwoKeysReplacingTheSameKey()) {
+      contextRunnerOf(application)
+          .withPropertyValues(
+              "spring.config.location=classpath:application.yaml",
+              "spring.datasource.url=jdbc:h2:mem:c7-additional-keys-replaced-twice;DB_CLOSE_DELAY=-1")
+          .run(context -> {
+
+            Assertions.assertNotNull(context.getStartupFailure(), "the start should end");
+            final var message = messagesOf(context.getStartupFailure());
+            Assertions.assertTrue(message.contains("The starter key '"
+                + Camunda7ExclusiveAcquisitionKeys.REPLACED_STARTER_KEY
+                + "' is replaced by '"
+                + Camunda7CompetingAcquisitionKeys.COMPETING
+                + "' of "
+                + Camunda7CompetingAcquisitionKeys.class.getName()
+                + " and by '"
+                + Camunda7ExclusiveAcquisitionKeys.ACQUIRE_EXCLUSIVE
+                + "' of "
+                + Camunda7ExclusiveAcquisitionKeys.class.getName()
+                + ". Let only one of them replace it."), message);
+
+          });
+    }
 
   }
 

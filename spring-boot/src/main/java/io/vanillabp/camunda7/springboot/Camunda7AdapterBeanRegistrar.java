@@ -16,6 +16,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import io.vanillabp.camunda7.deployment.Camunda7DeploymentService;
+import io.vanillabp.camunda7.engine.Camunda7AdditionalSettings;
 import io.vanillabp.camunda7.engine.Camunda7EngineProperties;
 import io.vanillabp.camunda7.engine.Camunda7InstanceIdentity;
 import io.vanillabp.camunda7.processservice.Camunda7ProcessService;
@@ -88,7 +89,8 @@ public class Camunda7AdapterBeanRegistrar implements BeanRegistrar {
           propertyNames(environment),
           Camunda7VersionOneKeys.webappsModuleIsPresent(classLoader),
           Camunda7VersionOneKeys.externalTaskClientIsPresent(classLoader),
-          Camunda7VersionOneKeys.engineExternalTaskClientIsPresent(classLoader));
+          Camunda7VersionOneKeys.engineExternalTaskClientIsPresent(classLoader),
+          Camunda7AdditionalSettings.replacedStarterKeysOf(Camunda7AdditionalSettings.load(applicationClassLoader())));
       // the overlay binds the emergency exit. So a value in application.yaml would be
       // taken over by the binding and still change nothing
       io.vanillabp.camunda7.wiring.SuspendedProcessDefinitions.refuseTheSwitchSetAsConfiguration(
@@ -435,6 +437,23 @@ public class Camunda7AdapterBeanRegistrar implements BeanRegistrar {
       final String adapterId) {
 
     return workflowModuleId -> overlay.configuredTenantFor(adapterId, workflowModuleId);
+
+  }
+
+  /**
+   * The class loader of the application, which finds the additional keys of a fork. A registrar
+   * is not told the class loader of its context, so it takes the context class loader of the
+   * thread. While an application starts, that is the class loader of the application. An
+   * {@code ApplicationContextRunner} with a class loader of its own sets it there as well.
+   */
+  private static ClassLoader applicationClassLoader() {
+
+    final var contextClassLoader = Thread
+        .currentThread()
+        .getContextClassLoader();
+    return contextClassLoader != null
+        ? contextClassLoader
+        : Camunda7AdapterBeanRegistrar.class.getClassLoader();
 
   }
 

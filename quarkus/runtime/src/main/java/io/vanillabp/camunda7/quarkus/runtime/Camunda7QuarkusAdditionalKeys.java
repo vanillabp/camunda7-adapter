@@ -3,6 +3,7 @@ package io.vanillabp.camunda7.quarkus.runtime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -105,6 +106,18 @@ public final class Camunda7QuarkusAdditionalKeys implements ConfigBuilder {
       return;
     }
     throw Camunda7KeysBelowOtherAdapters.refusal(findings, camunda7AdapterIds);
+
+  }
+
+  /**
+   * The keys of the engine's Quarkus extension which the declared keys replace.
+   *
+   * @return For each replaced key below <code>quarkus.&lt;name&gt;.</code> the name of the key
+   *         which replaces it
+   */
+  static Map<String, String> replacedExtensionKeys() {
+
+    return Camunda7AdditionalSettings.replacedExtensionKeysOf(Camunda7AdditionalSettings.load(classLoader()));
 
   }
 

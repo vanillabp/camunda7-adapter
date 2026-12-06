@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Ends the start where the configuration holds a key of the engine's own Quarkus extension,
@@ -20,6 +21,10 @@ import java.util.Locale;
  * A fork of Camunda 7 names the keys of its extension after itself. Operaton's extension reads
  * <code>quarkus.operaton.*</code>, CIB seven's reads <code>quarkus.cibseven.*</code>. The sync
  * recipe of such a fork writes that name into {@link #ENGINE_EXTENSION_NAME}.
+ * <p>
+ * A key which a fork adds through <code>Camunda7AdditionalKeys</code> may name the keys of the
+ * extension it replaces. Such a key gets a hint like a key of the adapter: write the new key
+ * instead. See decision 75 in the repository's DECISIONS.md.
  * <p>
  * The keys of the Spring Boot starter, <code>camunda.bpm.*</code>, are not checked on Quarkus.
  * They come from an application of VanillaBP 1 on Spring Boot, and version 1 had no adapter for
@@ -53,6 +58,12 @@ final class Camunda7EngineExtensionKeys {
    * the key below <code>job-executor</code> is filled in here.
    */
   private static final String JOB_EXECUTOR_KEY = "Write 'vanillabp.adapters.%%1$s.job-executor.%s' instead.";
+
+  /**
+   * The successor of a key which an additional key of a fork replaces. <code>%%1$s</code> stays
+   * for the adapter id, and the name of the additional key is filled in here.
+   */
+  private static final String ADDITIONAL_KEY = "Write 'vanillabp.adapters.%%1$s.%s' instead.";
 
   /**
    * Added to the hint of a key whose value counted milliseconds. The new key takes an ISO-8601
@@ -149,13 +160,18 @@ final class Camunda7EngineExtensionKeys {
    *
    * @param adapterIds The ids of the configured adapters of type <code>camunda7</code>
    * @param propertyNames Every property name the configuration knows
-   * @throws IllegalStateException Naming every such key and what to write instead
+   * @param replacedKeys The keys of the extension which additional keys of a fork replace, below
+   *          <code>quarkus.&lt;name&gt;.</code>, each with the name of the key which replaces it.
+   *          See <code>Camunda7AdditionalSettings.replacedExtensionKeysOf</code>
+   * @throws IllegalStateException Naming every such key and what to write instead, or naming a
+   *           replaced key which the adapter has a hint for already
    */
   static void endTheStartOnKeysOfTheEngineExtension(
       final Collection<String> adapterIds,
-      final Iterable<String> propertyNames) {
+      final Iterable<String> propertyNames,
+      final Map<String, String> replacedKeys) {
 
-    endTheStartOnExtensionKeys(ENGINE_EXTENSION_NAME, adapterIds, propertyNames);
+    endTheStartOnExtensionKeys(ENGINE_EXTENSION_NAME, adapterIds, propertyNames, replacedKeys);
 
   }
 
@@ -167,13 +183,18 @@ final class Camunda7EngineExtensionKeys {
    *          {@link #ENGINE_EXTENSION_NAME}
    * @param adapterIds The ids of the configured adapters of type <code>camunda7</code>
    * @param propertyNames Every property name the configuration knows
-   * @throws IllegalStateException Naming every such key and what to write instead
+   * @param replacedKeys The keys of the extension which additional keys replace, each with the
+   *          name of the key which replaces it
+   * @throws IllegalStateException Naming every such key and what to write instead, or naming a
+   *           replaced key which the adapter has a hint for already
    */
   static void endTheStartOnExtensionKeys(
       final String extensionName,
       final Collection<String> adapterIds,
-      final Iterable<String> propertyNames) {
+      final Iterable<String> propertyNames,
+      final Map<String, String> replacedKeys) {
 
+    final var rules = rulesWith(replacedKeys);
     final var properties = "quarkus.%s.".formatted(extensionName);
     final var environment = "QUARKUS_%s_".formatted(extensionName.toUpperCase(Locale.ROOT));
     final var findings = new LinkedHashMap<String, String>();
@@ -190,7 +211,7 @@ final class Camunda7EngineExtensionKeys {
       } else {
         continue;
       }
-      findings.put(name, successorOf(key, adapterIds));
+      findings.put(name, successorOf(key, rules, adapterIds));
     }
     if (findings.isEmpty()) {
       return;
@@ -211,8 +232,37 @@ final class Camunda7EngineExtensionKeys {
 
   }
 
+  /**
+   * The rules of the adapter, and one rule for each key of the extension which an additional key
+   * replaces.
+   *
+   * @throws IllegalStateException If an additional key replaces a key which the adapter has a
+   *           rule for. The two hints would compete, and the developer would read one of them by
+   *           chance
+   */
+  private static List<Rule> rulesWith(
+      final Map<String, String> replacedKeys) {
+
+    final var rules = new ArrayList<>(RULES);
+    replacedKeys.forEach((
+        replaced,
+        name) -> {
+      if (RULES
+          .stream()
+          .anyMatch(rule -> normalized(rule.key()).equals(normalized(replaced)))) {
+        throw new IllegalStateException(("The additional key '%s' replaces the Quarkus extension key '%s'. The "
+            + "adapter already says what to write instead of that key. Remove it from the keys which '%s' "
+            + "replaces.").formatted(name, replaced, name));
+      }
+      rules.add(new Rule(replaced, ADDITIONAL_KEY.formatted(name)));
+    });
+    return rules;
+
+  }
+
   private static String successorOf(
       final String key,
+      final List<Rule> rules,
       final Collection<String> adapterIds) {
 
     final var adapterId = adapterIds.size() == 1
@@ -220,7 +270,7 @@ final class Camunda7EngineExtensionKeys {
             .iterator()
             .next()
         : "<id>";
-    return RULES
+    return rules
         .stream()
         .filter(rule -> covers(rule.key(), key))
         // the most specific rule wins: 'generic-config.history' over 'generic-config'

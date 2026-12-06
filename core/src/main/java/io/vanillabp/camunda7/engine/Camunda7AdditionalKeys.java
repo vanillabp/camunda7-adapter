@@ -24,6 +24,10 @@ import org.camunda.bpm.engine.impl.jobexecutor.JobExecutor;
  * The check for keys nobody reads knows the declared keys on both platforms. A key next to them
  * which no implementation declares still ends the start.
  * <p>
+ * A key may name the old keys it replaces, of the engine's Spring Boot starter and of its Quarkus
+ * extension. The start ends where the configuration still has such an old key, and the message
+ * names the new key. See {@link Camunda7AdditionalKey#replacesStarterKey}.
+ * <p>
  * An implementation needs no Spring and no Quarkus. It keeps no state, because it is shared by
  * every adapter id. See decision 72 in the repository's DECISIONS.md, and the section "Forks" of
  * CONTRIBUTING.md for a complete example.

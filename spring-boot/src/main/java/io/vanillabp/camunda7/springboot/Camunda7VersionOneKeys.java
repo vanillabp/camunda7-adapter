@@ -43,6 +43,10 @@ import java.util.regex.Pattern;
  * which the webapps module of this adapter reads are left alone below the prefix of the
  * engine's starter only, because that is the prefix the engine's web applications read.
  * <p>
+ * A key which a fork adds through <code>Camunda7AdditionalKeys</code> may name the starter keys
+ * it replaces. Such a key gets a hint like a key of the adapter: write the new key instead. See
+ * decision 75 in the repository's DECISIONS.md.
+ * <p>
  * Keys are compared the way Spring Boot binds them: case, dashes and underscores do not matter.
  * An environment variable such as <code>CAMUNDA_BPM_HISTORY_LEVEL</code> is found as well.
  */
@@ -164,6 +168,12 @@ final class Camunda7VersionOneKeys {
    * the key below <code>job-executor</code> is filled in here.
    */
   private static final String JOB_EXECUTOR_KEY = "Write 'vanillabp.adapters.%%1$s.job-executor.%s' instead.";
+
+  /**
+   * The successor of a key which an additional key of a fork replaces. <code>%%1$s</code> stays
+   * for the adapter id, and the name of the additional key is filled in here.
+   */
+  private static final String ADDITIONAL_KEY = "Write 'vanillabp.adapters.%%1$s.%s' instead.";
 
   /**
    * Added to the hint of a key whose value counted milliseconds. The new key takes an ISO-8601
@@ -409,7 +419,7 @@ final class Camunda7VersionOneKeys {
       final boolean externalTaskClientIsPresent) {
 
     endTheStartOnStarterKeys(ENGINE_STARTER_NAME, adapterIds, propertyNames, webappsModuleIsPresent,
-        externalTaskClientIsPresent, false);
+        externalTaskClientIsPresent, false, Map.of());
 
   }
 
@@ -428,7 +438,11 @@ final class Camunda7VersionOneKeys {
    * @param engineExternalTaskClientIsPresent Whether the starter of the external task client
    *          which reads the keys of the engine's starter name is on the classpath. It matters
    *          only where that name is not the one of version 1
-   * @throws IllegalStateException Naming every such key and what to write instead
+   * @param replacedKeys The starter keys which additional keys of a fork replace, below the
+   *          prefix, each with the name of the key which replaces it. See
+   *          <code>Camunda7AdditionalSettings.replacedStarterKeysOf</code>
+   * @throws IllegalStateException Naming every such key and what to write instead, or naming a
+   *           replaced key which the adapter has a hint for already
    */
   static void endTheStartOnStarterKeys(
       final String engineStarterName,
@@ -436,8 +450,10 @@ final class Camunda7VersionOneKeys {
       final Iterable<String> propertyNames,
       final boolean webappsModuleIsPresent,
       final boolean externalTaskClientIsPresent,
-      final boolean engineExternalTaskClientIsPresent) {
+      final boolean engineExternalTaskClientIsPresent,
+      final Map<String, String> replacedKeys) {
 
+    final var rules = rulesWith(replacedKeys);
     final var prefixes = prefixesFor(engineStarterName);
     final var findings = new LinkedHashMap<String, String>();
     String keysOfTheEngineOnly = null;
@@ -457,12 +473,40 @@ final class Camunda7VersionOneKeys {
             .prefix()
             .properties();
       }
-      findings.put(name, successorOf(found, prefixes, adapterIds));
+      findings.put(name, successorOf(found, prefixes, rules, adapterIds));
     }
     if (findings.isEmpty()) {
       return;
     }
     throw new IllegalStateException(messageFor(findings, keysOfTheEngineOnly, adapterIds));
+
+  }
+
+  /**
+   * The rules of the adapter, and one rule for each starter key which an additional key
+   * replaces.
+   *
+   * @throws IllegalStateException If an additional key replaces a key which the adapter has a
+   *           rule for. The two hints would compete, and the developer would read one of them by
+   *           chance
+   */
+  private static List<Rule> rulesWith(
+      final Map<String, String> replacedKeys) {
+
+    final var rules = new ArrayList<>(RULES);
+    replacedKeys.forEach((
+        replaced,
+        name) -> {
+      if (RULES
+          .stream()
+          .anyMatch(rule -> normalized(rule.key()).equals(normalized(replaced)))) {
+        throw new IllegalStateException(("The additional key '%s' replaces the starter key '%s'. The adapter "
+            + "already says what to write instead of that key. Remove it from the keys which '%s' replaces.")
+            .formatted(name, replaced, name));
+      }
+      rules.add(new Rule(replaced, ADDITIONAL_KEY.formatted(name)));
+    });
+    return rules;
 
   }
 
@@ -523,6 +567,7 @@ final class Camunda7VersionOneKeys {
   private static String successorOf(
       final Found found,
       final List<Prefix> prefixes,
+      final List<Rule> rules,
       final Collection<String> adapterIds) {
 
     final var key = found.key();
@@ -551,7 +596,7 @@ final class Camunda7VersionOneKeys {
             .iterator()
             .next()
         : "<id>";
-    return RULES
+    return rules
         .stream()
         .filter(rule -> covers(rule.key(), key))
         // the most specific rule wins: 'database.type' over 'database'
