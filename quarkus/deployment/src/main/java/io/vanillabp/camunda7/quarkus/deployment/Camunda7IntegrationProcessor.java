@@ -4,10 +4,13 @@ import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
+import io.quarkus.deployment.builditem.RunTimeConfigBuilderBuildItem;
+import io.quarkus.deployment.builditem.StaticInitConfigBuilderBuildItem;
 import io.vanillabp.camunda7.Camunda7Adapter;
 import io.vanillabp.camunda7.quarkus.deployment.config.Camunda7Properties;
 import io.vanillabp.camunda7.quarkus.runtime.Camunda7AdapterProducer;
 import io.vanillabp.camunda7.quarkus.runtime.Camunda7EngineProducer;
+import io.vanillabp.camunda7.quarkus.runtime.Camunda7QuarkusAdditionalKeys;
 import io.vanillabp.camunda7.quarkus.runtime.Camunda7StartupObserver;
 import io.vanillabp.integration.deployment.pipeline.VanillaBpAdapterDeploymentServiceBuildItem;
 import io.vanillabp.integration.deployment.processservice.VanillaBpMigratableProcessServiceBuildItem;
@@ -115,6 +118,26 @@ class Camunda7IntegrationProcessor {
 
     return io.quarkus.arc.deployment.UnremovableBeanBuildItem
         .beanTypes(org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin.class);
+
+  }
+
+  /**
+   * Lets the check for unknown keys accept the keys a fork declares in files of its own. Without
+   * it a declared key would end the start like a typo, because no mapping covers it. The builder
+   * takes part in both configurations Quarkus builds: the overlay of the runtime module is safe at
+   * static init, so the configuration of static init checks <code>vanillabp</code> as well. See
+   * decision 72 in the repository's DECISIONS.md.
+   *
+   * @param staticInit Producer for the builder of the static-init configuration
+   * @param runTime Producer for the builder of the runtime configuration
+   */
+  @BuildStep
+  void acceptAdditionalKeys(
+      final BuildProducer<StaticInitConfigBuilderBuildItem> staticInit,
+      final BuildProducer<RunTimeConfigBuilderBuildItem> runTime) {
+
+    staticInit.produce(new StaticInitConfigBuilderBuildItem(Camunda7QuarkusAdditionalKeys.class));
+    runTime.produce(new RunTimeConfigBuilderBuildItem(Camunda7QuarkusAdditionalKeys.class));
 
   }
 
