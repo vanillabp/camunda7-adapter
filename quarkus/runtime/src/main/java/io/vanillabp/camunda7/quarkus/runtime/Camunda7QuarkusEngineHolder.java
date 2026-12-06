@@ -192,7 +192,11 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
     configuration.setJobExecutorDeploymentAware(true);
     // the keys of the job executor are checked before anything is built from them
     final var jobExecutorSettings = properties.getJobExecutor();
-    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.validate(adapterId, jobExecutorSettings);
+    // the keys a fork adds in files of its own are checked in the same pass, so their problems
+    // join the same message. See decision 72 in the repository's DECISIONS.md
+    final var additionalSettings = Camunda7QuarkusAdditionalKeys.read(adapterId);
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.validate(adapterId, jobExecutorSettings,
+        additionalSettings);
     io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings
         .connectionPoolWarning(adapterId, jobExecutorSettings, maxConnectionsOf(dataSource))
         .ifPresent(log::warn);
@@ -212,6 +216,8 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
     // how the job executor fetches, locks and orders jobs. The sleep above has added the order
     // by due date, and these keys add theirs in front of it
     io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.applyTo(configuration, jobExecutor, jobExecutorSettings);
+    // the keys a fork adds. They come after the adapter's own, so a fork can build on them
+    additionalSettings.applyTo(configuration, jobExecutor);
 
     // the FEEL implementation decisions are evaluated with. The older one needs no FEEL
     // engine library, which is what an application needs next to the Operaton adapter

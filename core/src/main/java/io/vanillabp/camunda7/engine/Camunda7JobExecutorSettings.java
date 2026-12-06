@@ -55,6 +55,26 @@ public final class Camunda7JobExecutorSettings {
       final String adapterId,
       final Camunda7JobExecutorProperties properties) {
 
+    validate(adapterId, properties, Camunda7AdditionalSettings.none(adapterId));
+
+  }
+
+  /**
+   * Checks every key of the job executor and every additional key of a fork, and names all wrong
+   * values in one message. So one restart is enough to fix them, whichever file declares the key.
+   * It runs before the platform builds the thread pool.
+   *
+   * @param adapterId The adapter id whose engine is being built
+   * @param properties The adapter id's job executor settings
+   * @param additionalSettings The values of the additional keys of the adapter id, see
+   *          {@link Camunda7AdditionalKeys}
+   * @throws Camunda7StartupExplanation Naming each wrong value and what to write instead
+   */
+  public static void validate(
+      final String adapterId,
+      final Camunda7JobExecutorProperties properties,
+      final Camunda7AdditionalSettings additionalSettings) {
+
     final var problems = new ArrayList<String>();
     final var keys = new Keys(adapterId);
 
@@ -132,13 +152,22 @@ public final class Camunda7JobExecutorSettings {
                       keys.of("acquire-by-priority")));
     }
 
-    if (problems.isEmpty()) {
+    final var additionalProblems = additionalSettings.problems();
+    if (problems.isEmpty() && additionalProblems.isEmpty()) {
       return;
     }
+    if (additionalProblems.isEmpty()) {
+      throw new Camunda7StartupExplanation(
+          "Camunda 7 adapter '%s' could not start its engine, because of its job executor settings:\n  - %s\n"
+              .formatted(adapterId, String.join("\n  - ",
+                  problems)), "Change each of these values. The wiki page Configuration lists every key of the job executor with its default.", null);
+    }
+    // an additional key may stand outside the job executor, so the headline does not say where
+    problems.addAll(additionalProblems);
     throw new Camunda7StartupExplanation(
-        "Camunda 7 adapter '%s' could not start its engine, because of its job executor settings:\n  - %s\n"
+        "Camunda 7 adapter '%s' could not start its engine, because of these settings:\n  - %s\n"
             .formatted(adapterId, String.join("\n  - ",
-                problems)), "Change each of these values. The wiki page Configuration lists every key of the job executor with its default.", null);
+                problems)), "Change each of these values. The wiki page Configuration lists every key with its default.", null);
 
   }
 
