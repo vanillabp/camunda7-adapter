@@ -205,7 +205,7 @@ public class Camunda7EngineProperties {
 
   /**
    * Whether an engine plugin of the application may change a setting which the adapter sets
-   * itself, like the id generator or {@code jobExecutorDeploymentAware}. Default
+   * itself, like {@code jobExecutorDeploymentAware} or the expression manager. Default
    * <code>false</code>: such a change ends the start, and the message names the setting and
    * the plugin. With <code>true</code> each change gets a WARN, and the start goes on. See
    * {@link Camunda7AdapterSettingsGuard}.
