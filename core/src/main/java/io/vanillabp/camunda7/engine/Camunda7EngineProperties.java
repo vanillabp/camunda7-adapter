@@ -50,6 +50,9 @@ package io.vanillabp.camunda7.engine;
  *   <li><code>sleep-until-something-is-due</code> - OPTIONAL. The job executor waits
  *       until the next job is due, instead of polling every 5 to 60 seconds. Default
  *       <code>false</code>, see {@link Camunda7JobExecutorSleep}.</li>
+ *   <li><code>job-executor.*</code> - OPTIONAL. The thread pool of the job executor, and how it
+ *       fetches, locks and orders jobs. Every default is what the adapter did before these keys
+ *       existed, see {@link Camunda7JobExecutorProperties}.</li>
  *   <li><code>allow-listeners</code> - OPTIONAL. Whether <code>@WorkflowTask</code> methods
  *       serve the execution listeners somebody MODELLED. It is resolvable per workflow
  *       module and workflow. Default <code>false</code>, see
@@ -202,7 +205,7 @@ public class Camunda7EngineProperties {
 
   /**
    * Whether an engine plugin of the application may change a setting which the adapter sets
-   * itself, like the id generator or {@code jobExecutorDeploymentAware}. Default
+   * itself, like {@code jobExecutorDeploymentAware} or the expression manager. Default
    * <code>false</code>: such a change ends the start, and the message names the setting and
    * the plugin. With <code>true</code> each change gets a WARN, and the start goes on. See
    * {@link Camunda7AdapterSettingsGuard}.
@@ -211,6 +214,13 @@ public class Camunda7EngineProperties {
    * serves every workflow module of the adapter id.
    */
   private boolean allowPluginsToChangeAdapterSettings = false;
+
+  /**
+   * The settings of the engine's job executor, below <code>job-executor</code>. There is only
+   * this adapter level. The settings belong to the engine, and one engine serves every workflow
+   * module of the adapter id.
+   */
+  private Camunda7JobExecutorProperties jobExecutor = new Camunda7JobExecutorProperties();
 
   /**
    * What the engine does to its schema on boot, e.g. <code>true</code>,
@@ -500,6 +510,27 @@ public class Camunda7EngineProperties {
   public void setAllowPluginsToChangeAdapterSettings(
       final boolean allowPluginsToChangeAdapterSettings) {
     this.allowPluginsToChangeAdapterSettings = allowPluginsToChangeAdapterSettings;
+  }
+
+  /**
+   * The settings of the engine's job executor.
+   *
+   * @return The settings, never <code>null</code>
+   */
+  public Camunda7JobExecutorProperties getJobExecutor() {
+    return jobExecutor;
+  }
+
+  /**
+   * The settings of the engine's job executor. <code>null</code> keeps every default.
+   *
+   * @param jobExecutor The settings Spring Boot bound, may be <code>null</code>
+   */
+  public void setJobExecutor(
+      final Camunda7JobExecutorProperties jobExecutor) {
+    this.jobExecutor = jobExecutor == null
+        ? new Camunda7JobExecutorProperties()
+        : jobExecutor;
   }
 
   /**

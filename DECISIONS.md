@@ -523,6 +523,9 @@ what the startup message says. `Camunda7StartupQuestionCostTest` holds that the 
 one row. `Camunda7SleepingEngineIT` and its Quarkus twin hold that a booted application on either
 platform takes no connection while nothing is due.
 
+**Addendum:** see decision 71. `acquire-by-priority` and `prefer-timer-jobs` have keys now, and
+both work together with the sleep.
+
 ### 19. The tenant answers for two workflow modules, and it is resolvable per module
 
 The core asks this adapter whether its own isolation keeps two workflow modules apart, because the
@@ -2352,7 +2355,7 @@ key, a free setting, an added and a removed list entry, a change in `postInit` a
 - wiki page *Configuration*, the key table and the section "A plugin may not change what the adapter sets"
 - the Operaton and CIB seven adapters get the same entry through the sync
 
-**Addendum:** see decision 63.
+**Addendum:** see decision 63 and decision 71.
 
 ### 62. A `data-source-name` which names the application's default datasource is no datasource of its own
 
@@ -2805,4 +2808,151 @@ names the method to write. The INFO line at the start is not the place to warn a
 - `README.md`, the section about who starts a workflow ("Some processes have a start event which
   the engine fires by itself").
 - The test `Camunda7StartsOfTheEngineReportTest` (core).
+
+### 71. The job executor has keys of the adapter, and they work together with the due-date sleep
+
+Decided by the maintainer on 2026-12-06, in the story "Give the job executor settings keys of the
+adapter".
+
+This is an addendum to decision 18 and to decision 61.
+
+#### What was wrong
+
+The adapter builds the job executor itself. It gave the thread pool a fixed size: 3 core threads,
+10 at most, and a queue of 10 on Spring Boot or 3 on Quarkus. Version 1 had a queue of 3 on Spring
+Boot as well, because Camunda's starter built the pool, and nothing said why the 10 came in. How the job executor fetches, locks
+and orders jobs stayed at the engine's defaults. `client-configuration-inventory.yml` answered all
+of this with `not-supported` or `set-by-adapter`. Its reason was that the adapter is built and
+tested with the defaults of the engine. That reason is test effort, not a technical reason. And an
+application could not size the pool at all: an engine plugin does not reach the Spring thread pool,
+and a plugin which replaces the job executor ends the start (decision 61).
+
+#### The decision
+
+The settings of the job executor get keys below `vanillabp.adapters.<id>.job-executor`, on Spring
+Boot and on Quarkus:
+
+- the thread pool: `core-pool-size`, `max-pool-size`, `queue-capacity`;
+- fetching and locking: `max-jobs-per-acquisition`, `lock-time`, `wait-time`, `max-wait`,
+  `wait-increase-factor`, `backoff-time`, `max-backoff`, `backoff-decrease-threshold`;
+- the order of jobs: `acquire-by-priority`, `prefer-timer-jobs`, `priority-range-min`,
+  `priority-range-max`.
+
+They are settings of the whole engine, so only the adapter level exists. They stay one block below
+`job-executor` and do not become keys of their own next to the others: there are fifteen of them,
+and a fork adds its own to the same block, such as Operaton's `acquire-with-skip-locked`.
+
+The times `lock-time`, `wait-time`, `max-wait`, `backoff-time` and `max-backoff` are ISO-8601
+durations such as `PT5M`, like every other duration of VanillaBP: `max-task-age` and `retention`
+of the platform, `job-timeout` and `retry-backoff` of the Camunda 8 adapter, and
+`history-time-to-live` here. The adapter binds them as text and parses them itself with
+`Duration.parse`, on both platforms. A number without a unit ends the start, because Spring Boot
+would read it as milliseconds and Quarkus as seconds, and nobody would see which. The message shows
+the ISO form of the number read as milliseconds, which is what the keys of version 1 counted.
+Spring Boot's simple form, such as `5s`, ends the start too, with its ISO form, so that one form
+works on both platforms and the docs show only that one. The engine counts milliseconds in an `int`
+(`lock-time`, `wait-time`, `backoff-time`) or a `long` (`max-wait`, `max-backoff`), so a duration
+which does not fit, which has a part of a millisecond, or which is zero or negative where that does
+not work, ends the start as well.
+
+Every default is the engine's own, and the pool is the one Camunda's Spring Boot starter of
+version 1 built: 3 core threads, 10 at most and a queue of 3. This is the default on both
+platforms. On Quarkus the engine's `DefaultJobExecutor` built that pool already. On Spring Boot
+the queue goes back from 10 to 3, so nothing changes for an application which comes from version 1.
+
+The start warns when `max-pool-size` is larger than the most connections the engine's datasource
+opens, read from HikariCP on Spring Boot and from Agroal on Quarkus. Each job holds one connection
+of the engine's transaction while it runs, so a thread above the size of the connection pool waits
+for a connection instead of working, and keeps the application's own requests waiting. That is
+legal, so it is a warning and not the end of the start. A datasource which does not say its size
+gets no warning, because a guess would be a wrong one.
+
+The values are checked before the pool exists. All wrong values are named at once, each with what
+to write: a number below 1 where at least one thread or job is needed, a negative backoff,
+`max-pool-size` below `core-pool-size`, `max-wait` below `wait-time`, a `wait-increase-factor` of 1
+or less, `priority-range-min` above `priority-range-max`, and two cases where the engine would
+quietly do something else than the key says. A `backoff-time` with a smaller `max-backoff` means no
+backoff at all, because the engine caps every backoff at `max-backoff`, whose default is 0. And a
+priority range without `acquire-by-priority: true` is never read by the engine. A value of the
+wrong type ends the start through the binding of Spring Boot or Quarkus, which names the key.
+
+The keys of version 1, `camunda.bpm.job-execution.*` and
+`camunda.bpm.job-executor-acquire-by-priority`, and the keys of the engine's Quarkus extension
+below `quarkus.camunda.job-executor` still end the start. Their message now names the new key.
+
+#### What stays `set-by-adapter`, and why
+
+`jobExecutor`, `jobExecutorActivate` and `jobExecutorDeploymentAware` stay the adapter's:
+
+- `jobExecutor`: the adapter builds the executor, because only a subclass can install the
+  acquisition loop of the due-date sleep (decision 18), and because on Spring Boot it runs on a
+  Spring thread pool. The keys reach everything a user sets on it.
+- `jobExecutorActivate`: the executor starts when workflow processing starts, after the
+  deployment, and not when the engine is built. A switch would start it before the adapter wired
+  the models.
+- `jobExecutorDeploymentAware`: decision 59.
+
+`camunda.bpm.job-execution.keep-alive-seconds` gets no key. On Quarkus the engine's
+`DefaultJobExecutor` builds its pool with a keep-alive of 0 and has no setter for it. A key which
+works on one platform only would make the two platforms different adapters.
+
+The keys are settings of the application, so the plugin watch of decision 61 does not look at
+them. A plugin may change them without `allow-plugins-to-change-adapter-settings`, as decision 61
+says for every `supported` setting. None of them was watched before: the watch compares the job
+executor as an object, and the keys only change its fields.
+
+#### How the keys meet the due-date sleep
+
+The sleep of decision 18 sets `jobExecutorAcquireByDueDate` itself, and no key touches it. The
+engine builds the order of the fetch query from three flags, in this order: priority, then timer
+jobs first, then due date (`JobManager#findNextJobsToExecute`). The query returns only jobs which
+are due, that is jobs without a due date or with a due date in the past. So each key was checked
+against the sleep:
+
+- `acquire-by-priority` and `prefer-timer-jobs` order only the jobs which must run now. Within
+  one priority, or one kind of job, the due date still decides. The sleep still asks for the
+  next due date of a job which is not due yet, and waits for it. So decision 18's sentence
+  "acquiring in some other order picks the wrong job" does not hold for these orders. The
+  application asked for them, and they never fetch a job which is not due.
+  `Camunda7AcquireByPriorityWhileSleepingTest` holds both halves: with the sleep on and more jobs
+  due than one cycle fetches, the job with the high priority runs first, and a high-priority timer
+  which is not due yet does not run before its time.
+- `priority-range-min` and `priority-range-max` limit which jobs this engine fetches at all. The
+  due-date question of the sleep does not read the range. So a node whose range leaves out the
+  next due job wakes for it, fetches nothing, and asks again. That costs one cycle per such due
+  date, not a missed job.
+- `max-jobs-per-acquisition` decides when a cycle is full. A cycle which got that many jobs from
+  an engine is not idle, and the sleep never waits after it.
+- `wait-time`, `max-wait` and `wait-increase-factor` decide the wait of an idle engine which
+  polls. On a sleeping engine the next due date decides that wait instead. They still decide the
+  wait after a due-date question which failed. `wait-increase-factor` is also the factor of the
+  backoff.
+- `backoff-time`, `max-backoff` and `backoff-decrease-threshold` work as without the sleep. A
+  cycle which lost a job to another node's lock is not idle, so the engine's backoff decides.
+- `lock-time` does not change the sleep. A job locked by a node which died is free again after
+  the lock time. The due-date question does not look at locks, so a sleeping node fetches such a
+  job at its next cycle, at the next due date or the next commit, and not when the lock ends.
+  This was so before the key.
+- The pool keys decide when the threads are full. A full pool is not idle either, as decision 18
+  says.
+
+#### Where it is referred to
+
+- `core/src/main/java/io/vanillabp/camunda7/engine/Camunda7JobExecutorProperties.java` (type
+  javadoc) and `Camunda7JobExecutorSettings.java` (type javadoc)
+- `core/src/main/java/io/vanillabp/camunda7/engine/Camunda7JobExecutorSleep.java` (type javadoc)
+- `Camunda7EngineHolder` (Spring Boot) and `Camunda7QuarkusEngineHolder` (Quarkus), where the
+  keys are applied
+- `Camunda7VersionOneKeys` (Spring Boot) and `Camunda7EngineExtensionKeys` (Quarkus)
+- `client-configuration-inventory.yml`, the reason of `jobExecutor` and the new `supported`
+  entries
+- `README.md`, section "The job executor and its keys"
+- `UPGRADE.md`, the sections on the keys of the starter and on the job executor
+- wiki page *Configuration*, section "The job executor"
+- the tests `Camunda7JobExecutorSettingsTest` and `Camunda7AcquireByPriorityWhileSleepingTest`
+  (core), `Camunda7JobExecutorKeysTest` (Spring Boot and Quarkus), and on Quarkus
+  `Camunda7JobExecutorTimeWithoutUnitTest`, `Camunda7JobExecutorPoolWarningTest` and
+  `Camunda7QuarkusEngineHolderPoolSizeTest`
+- the Operaton and CIB seven adapters get the same keys through the sync. Each of them keeps its
+  own inventory and decision log.
 

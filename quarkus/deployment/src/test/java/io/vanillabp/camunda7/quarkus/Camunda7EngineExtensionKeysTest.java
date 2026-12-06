@@ -49,8 +49,24 @@ public class Camunda7EngineExtensionKeysTest {
             () -> "a setter of the engine with a key of the adapter is named: "
                 + message);
         Assertions.assertTrue(
-            message.contains("'quarkus.camunda.job-executor.thread-pool.max-pool-size': VanillaBP has no key for "
-                + "this."),
+            message.contains("'quarkus.camunda.job-executor.thread-pool.max-pool-size': Write "
+                + "'vanillabp.adapters.c7.job-executor.max-pool-size' instead."),
+            () -> "the thread pool of the extension has a key of the adapter: "
+                + message);
+        Assertions.assertTrue(
+            message.contains("'quarkus.camunda.job-executor.generic-config.lock-time-in-millis': Write "
+                + "'vanillabp.adapters.c7.job-executor.lock-time' instead. Its value is an ISO-8601 duration now, "
+                + "not a number of milliseconds: write 'PT5M' for 300000."),
+            () -> "a setter of the job executor with a key of the adapter is named: "
+                + message);
+        Assertions.assertTrue(
+            message.contains("'quarkus.camunda.generic-config.job-executor-acquire-by-priority': Write "
+                + "'vanillabp.adapters.c7.job-executor.acquire-by-priority' instead."),
+            () -> "the order of jobs has a key of the adapter: "
+                + message);
+        Assertions.assertTrue(
+            message.contains("'quarkus.camunda.generic-config.enable-exceptions-after-unhandled-bpmn-error': "
+                + "VanillaBP has no key for this."),
             () -> "a setting without a key points to a ProcessEnginePlugin bean: "
                 + message);
       });

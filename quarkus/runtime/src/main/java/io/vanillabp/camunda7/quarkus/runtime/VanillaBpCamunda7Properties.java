@@ -476,6 +476,146 @@ public interface VanillaBpCamunda7Properties {
      */
     Optional<Boolean> allowPluginsToChangeAdapterSettings();
 
+    /**
+     * OPTIONAL: the thread pool of the job executor, and how it fetches, locks and orders jobs.
+     * Every default is what the adapter did before these keys existed. See
+     * {@code Camunda7JobExecutorProperties}.
+     *
+     * @return The keys below <code>job-executor</code>
+     */
+    Camunda7JobExecutorKeys jobExecutor();
+
+  }
+
+  /**
+   * The keys of one <code>vanillabp.adapters.&lt;id&gt;.job-executor</code> section. They are the
+   * same as on Spring Boot. Each one is empty where the default applies. The defaults are in
+   * {@code Camunda7JobExecutorProperties}. Times are numbers of milliseconds.
+   */
+  interface Camunda7JobExecutorKeys {
+
+    /**
+     * The threads the pool keeps even when they have nothing to do. The default is 3.
+     *
+     * @return The configured number, empty for the default
+     */
+    Optional<Integer> corePoolSize();
+
+    /**
+     * The most threads the pool runs at once. The default is 10.
+     *
+     * @return The configured number, empty for the default
+     */
+    Optional<Integer> maxPoolSize();
+
+    /**
+     * How many acquired jobs wait for a free thread. The default is 3, as the engine builds it.
+     *
+     * @return The configured number, empty for the default
+     */
+    Optional<Integer> queueCapacity();
+
+    /**
+     * How many jobs one acquisition cycle fetches from one engine. The default is 3.
+     *
+     * @return The configured number, empty for the default
+     */
+    Optional<Integer> maxJobsPerAcquisition();
+
+    /**
+     * How long a node holds the lock of a job it fetched, as an ISO-8601 duration. The default is
+     * PT5M.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
+     *
+     * @return The duration as written, empty for the default
+     */
+    Optional<String> lockTime();
+
+    /**
+     * How long an idle job executor waits before it polls again, at first, as an ISO-8601
+     * duration. The default is PT5S.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
+     *
+     * @return The duration as written, empty for the default
+     */
+    Optional<String> waitTime();
+
+    /**
+     * The longest wait of an idle job executor between two polls, as an ISO-8601 duration. The
+     * default is PT1M.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
+     *
+     * @return The duration as written, empty for the default
+     */
+    Optional<String> maxWait();
+
+    /**
+     * By how much the wait and the backoff grow from one cycle to the next. The default is 2.
+     *
+     * @return The configured factor, empty for the default
+     */
+    Optional<Float> waitIncreaseFactor();
+
+    /**
+     * How long the job executor waits after it lost a job to the lock of another node, at first.
+     * It is an ISO-8601 duration. The default is PT0S, which means no backoff.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
+     *
+     * @return The duration as written, empty for the default
+     */
+    Optional<String> backoffTime();
+
+    /**
+     * The longest wait after lost locks, as an ISO-8601 duration. The default is PT0S.
+     * It is read as text, because Quarkus would take a bare number as seconds without a word. The
+     * adapter refuses a bare number instead, see {@code Camunda7JobExecutorSettings}.
+     *
+     * @return The duration as written, empty for the default
+     */
+    Optional<String> maxBackoff();
+
+    /**
+     * After how many cycles without a lost lock the backoff gets shorter again. The default is
+     * 100.
+     *
+     * @return The configured number, empty for the default
+     */
+    Optional<Integer> backoffDecreaseThreshold();
+
+    /**
+     * Whether jobs with a higher priority are fetched first. The default is <code>false</code>.
+     *
+     * @return The configured answer, empty for the default
+     */
+    Optional<Boolean> acquireByPriority();
+
+    /**
+     * Whether timer jobs are fetched before other jobs. The default is <code>false</code>.
+     *
+     * @return The configured answer, empty for the default
+     */
+    Optional<Boolean> preferTimerJobs();
+
+    /**
+     * The lowest priority this engine fetches, only together with
+     * <code>acquire-by-priority</code>. There is no lower bound by default.
+     *
+     * @return The configured priority, empty for no bound
+     */
+    Optional<Long> priorityRangeMin();
+
+    /**
+     * The highest priority this engine fetches, only together with
+     * <code>acquire-by-priority</code>. There is no upper bound by default.
+     *
+     * @return The configured priority, empty for no bound
+     */
+    Optional<Long> priorityRangeMax();
+
   }
 
 }

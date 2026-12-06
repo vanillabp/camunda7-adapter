@@ -47,7 +47,8 @@ import lombok.extern.slf4j.Slf4j;
  *       same instance.</li>
  *   <li><b>Job executor:</b> the usual Spring way, a {@link SpringJobExecutor} on a
  *       {@link ThreadPoolTaskExecutor} of its own. The thread names contain the adapter
- *       id. The engine's default, the {@code DefaultJobExecutor}, would run raw,
+ *       id. The keys below <code>job-executor</code> size the pool (3 core threads, 10 at
+ *       most and a queue of 3 by default) and say how jobs are fetched. The engine's default, the {@code DefaultJobExecutor}, would run raw,
  *       unmanaged threads. Activation is DEFERRED. The engine is built with
  *       {@code jobExecutorActivate=false}. The deployment pipeline's
  *       {@code startWorkflowProcessing} starts the executor once the first workflow
@@ -335,13 +336,21 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
     io.vanillabp.camunda7.engine.Camunda7TablePrefixSchema.validate(adapterId, properties, dataSource,
         instanceIdentity.dataSourceName());
 
+    // the keys of the job executor are checked before the thread pool exists, so a wrong
+    // value ends the start before any thread is made
+    final var jobExecutorSettings = properties.getJobExecutor();
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.validate(adapterId, jobExecutorSettings);
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings
+        .connectionPoolWarning(adapterId, jobExecutorSettings, Camunda7ConnectionPoolSize.of(dataSource))
+        .ifPresent(log::warn);
+
     // the usual Spring job executor: SpringJobExecutor on a managed thread pool. The
     // engine's default DefaultJobExecutor runs raw threads and starts with the engine
     this.taskExecutor = new ThreadPoolTaskExecutor();
     this.taskExecutor.setThreadNamePrefix("vanillabp-camunda7-%s-jobs-".formatted(adapterId));
-    this.taskExecutor.setCorePoolSize(3);
-    this.taskExecutor.setMaxPoolSize(10);
-    this.taskExecutor.setQueueCapacity(10);
+    this.taskExecutor.setCorePoolSize(jobExecutorSettings.getCorePoolSize());
+    this.taskExecutor.setMaxPoolSize(jobExecutorSettings.getMaxPoolSize());
+    this.taskExecutor.setQueueCapacity(jobExecutorSettings.getQueueCapacity());
     this.taskExecutor.initialize();
     // an adapter id which may let its engine sleep needs the acquisition loop which asks
     // for the next due date. The executor itself installs that loop
@@ -439,6 +448,10 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
     // poll, it wakes on a commit, and it leaves the metrics reporter's timer alone. This
     // is applied for every adapter id, because the metrics reporter is a setting of its own
     io.vanillabp.camunda7.engine.Camunda7JobExecutorSleep.applyTo(adapterId, configuration, properties);
+    // how the job executor fetches, locks and orders jobs. The sleep above has added the order
+    // by due date, and these keys add theirs in front of it
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.applyTo(configuration, this.jobExecutor,
+        jobExecutorSettings);
 
     // the FEEL implementation decisions are evaluated with. The older one needs no FEEL
     // engine library, which is what an application needs next to the Operaton adapter
