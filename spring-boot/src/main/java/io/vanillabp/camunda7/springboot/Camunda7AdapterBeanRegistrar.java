@@ -95,6 +95,16 @@ public class Camunda7AdapterBeanRegistrar implements BeanRegistrar {
           whereTheSwitchIsSetAsConfiguration(environment));
     }
 
+    // a key of this adapter below an id of another type is bound by the overlay, so the
+    // platform counts it as read. Nothing reads it there, so it ends the start
+    if (!camunda7AdapterIds.isEmpty()) {
+      registry.registerBean(
+          "Camunda7_KeysBelowOtherAdaptersCheck",
+          Camunda7KeysBelowOtherAdaptersCheck.class,
+          spec -> spec.supplier(supplierContext -> new Camunda7KeysBelowOtherAdaptersCheck(
+              camunda7AdapterIds, environment)));
+    }
+
     camunda7AdapterIds
         .forEach(adapterId -> {
 

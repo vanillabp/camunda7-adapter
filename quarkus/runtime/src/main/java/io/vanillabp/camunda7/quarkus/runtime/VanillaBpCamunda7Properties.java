@@ -54,6 +54,22 @@ public interface VanillaBpCamunda7Properties {
   Map<String, Camunda7WorkflowModuleKeys> workflowModules();
 
   /**
+   * The emergency exit which takes suspended process definitions out of the startup check for
+   * old process versions. Set it for one start only, as the system property
+   * <code>vanillabp.ignore-suspended-process-definitions</code> or as the environment variable
+   * <code>VANILLABP_IGNORE_SUSPENDED_PROCESS_DEFINITIONS</code>. It is not a key of
+   * <code>application.yaml</code>: a value from any other place ends the start. Only the value
+   * <code>true</code> switches anything off.
+   * <p>
+   * The mapping holds the key only so that the check for unknown keys knows it. What the switch
+   * does is decided by {@code SuspendedProcessDefinitions}, which reads the system property and
+   * the environment variable itself. See decision 74 in the repository's DECISIONS.md.
+   *
+   * @return The value found, empty where nothing sets it
+   */
+  Optional<String> ignoreSuspendedProcessDefinitions();
+
+  /**
    * Resolves whether the execution listeners somebody modelled are served, most specific first:
    * the workflow, its workflow module, the adapter. The most specific CONFIGURED value wins in
    * both directions.

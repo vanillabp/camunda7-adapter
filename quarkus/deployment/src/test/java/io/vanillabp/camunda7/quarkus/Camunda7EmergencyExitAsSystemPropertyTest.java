@@ -6,8 +6,8 @@ import java.util.regex.Matcher;
 
 import org.jboss.shrinkwrap.api.ShrinkWrap;
 import org.jboss.shrinkwrap.api.spec.JavaArchive;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -21,22 +21,30 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
  * The emergency exit for suspended process definitions, set as a system property. Quarkus
- * ends the start for a key below <code>vanillabp</code> which no mapping knows. So the
- * adapter's overlay maps the key, and the start goes on and says that the exit was taken.
+ * ends the start for a key below <code>vanillabp</code> which no mapping knows, a system
+ * property included. So the adapter's overlay maps the key, and the start goes on and says that
+ * the exit was taken. Written anywhere else, the key ends the start, see
+ * {@code Camunda7EmergencyExitAsConfigurationEndsTheStartTest}.
  */
 @ExtendWith(SuppressOutputExtension.class)
 @SuppressOutputExtension.SuppressBackgroundOutput
 public class Camunda7EmergencyExitAsSystemPropertyTest {
 
-  static {
-    // set before the extension below builds and starts the application
-    System.setProperty(SuspendedProcessDefinitions.IGNORE_PROPERTY, "true");
-  }
+  /**
+   * Set before the extension below builds and starts the application, and taken out again
+   * after this class. A static block would leave it set for the other test classes of the JVM.
+   */
+  @RegisterExtension
+  @Order(1)
+  static final SystemPropertyForTheTestClass emergencyExit = new SystemPropertyForTheTestClass(
+      SuspendedProcessDefinitions.IGNORE_PROPERTY, "true");
 
   @RegisterExtension
+  @Order(2)
   static final QuarkusExtensionTest extensionTest = new QuarkusExtensionTest()
       .setArchiveProducer(() -> ShrinkWrap
           .create(JavaArchive.class)
+          .addClass(SystemPropertyForTheTestClass.class)
           .addClass(TestAggregate.class)
           .addClass(TestAggregatePersistence.class)
           .addClass(TestWorkflowService.class)
@@ -47,13 +55,6 @@ public class Camunda7EmergencyExitAsSystemPropertyTest {
           .getLoggerName()
           .startsWith("io.vanillabp"))
       .assertLogRecords(Camunda7EmergencyExitAsSystemPropertyTest::theStartSaysTheExitWasTaken);
-
-  @AfterAll
-  static void takeTheSwitchOutAgain() {
-
-    System.clearProperty(SuspendedProcessDefinitions.IGNORE_PROPERTY);
-
-  }
 
   private static void theStartSaysTheExitWasTaken(
       final List<LogRecord> records) {

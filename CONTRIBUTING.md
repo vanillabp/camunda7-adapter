@@ -247,8 +247,7 @@ Nothing else is needed. Both platforms find the class through `ServiceLoader`, r
 and parse it with the same rules. On Spring Boot the adapter binds each declared key with the bind
 handlers of the platform, so the check for keys nobody reads counts it as read. A key next to it
 which nobody declares still ends the start. On Quarkus the adapter tells the configuration to leave
-exactly the declared names alone. Decision 72 says why Quarkus does not yet end the start for an
-unknown key below `vanillabp` at all.
+exactly the declared names alone, and a key next to them ends the start there as well.
 
 A fork cannot declare:
 

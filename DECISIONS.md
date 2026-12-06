@@ -2761,6 +2761,10 @@ Quarkus ends the start with its own message.
 
 The key stays at the root and has no adapter part, as decision 12 says.
 
+**Addendum:** decision 74 replaces the paragraph which starts with "Quarkus needs nothing". Quarkus
+does report a system property below `vanillabp` which no mapping knows. The overlay maps the key
+there too, and a value in `application.yaml` ends the start with the adapter's message.
+
 #### Where it is referred to
 
 - Decisions 12 and 48 in `DECISIONS.md` (see above).
@@ -3041,6 +3045,9 @@ SmallRye part directly: with the builder exactly the declared keys pass, without
 key is reported. With the mapping removed for a trial, a booted application reported a typo next
 to the declared key and did not report the declared key itself.
 
+**Addendum:** decision 74 replaces this section. The mapping is gone, and the check for unknown
+keys runs on Quarkus.
+
 #### What it does not cover yet
 
 - A list value. The expression hardening of CIB seven has lists (`execution-allow-list`,
@@ -3101,3 +3108,101 @@ library on since.
 
 POMs written before this entry may still pin what a BOM manages. They are cleaned up in a change of
 their own. A new pin follows this entry from now on.
+
+### 74. On Quarkus, a key below `vanillabp` which nobody reads ends the start, and a key of this adapter below another type's id ends it on both platforms
+
+Decided on 2026-12-06, in the story "End the Quarkus start on an unknown key below vanillabp". The
+dependency on the platform snapshot was decided by the maintainer. The rest is the story's default
+answer, and the maintainer has not reviewed it yet.
+
+This replaces the section "What the check for unknown keys does on Quarkus today" of decision 72
+and the paragraph of decision 69 which starts with "Quarkus needs nothing". The rest of both
+decisions holds.
+
+#### What was wrong
+
+On Spring Boot a key below `vanillabp` which nobody reads ends the start. On Quarkus it only logged
+"Unrecognized configuration key", and the start went on. The deployment module had an empty
+BUILD_TIME mapping with the prefix `vanillabp`. Where a BUILD_TIME mapping and a RUN_TIME mapping
+share a prefix, Quarkus puts the whole prefix on its ignore list. So a typo below `vanillabp` passed
+in every application with this adapter.
+
+The mapping could not simply go. The static-init configuration of Quarkus knows only the mappings a
+bean injects, and this adapter injects its overlay. There the overlay was the only mapping of
+`vanillabp`, and every key of the platform looked unknown. The platform solved that: since its
+decision 155, the static-init configuration leaves keys below `vanillabp` alone, and the runtime
+configuration checks them against every mapping. That change is in the platform's 2.0.1-SNAPSHOT,
+so this adapter depends on that snapshot until the next patch release.
+
+#### What changed
+
+- The deployment module has no build-time mapping any more. A typo below `vanillabp` ends the start
+  with the message of SmallRye, which names the key and the configuration source. This holds for an
+  adapter section and for a workflow section, see `Camunda7TypoInTheAdapterSectionEndsTheStartTest`
+  and `Camunda7TypoInAWorkflowSectionEndsTheStartTest`.
+- The overlay `VanillaBpCamunda7Properties` of `quarkus/runtime` maps
+  `ignore-suspended-process-definitions` at the root, as the Spring Boot overlay binds it. SmallRye
+  reports a system property below `vanillabp` which no mapping knows, so without it the emergency
+  exit of decision 12 would end the start. `SuspendedProcessDefinitions` still reads the system
+  property and the environment variable itself. Mapped, a value in `application.yaml` would be
+  taken over and change nothing. So the engine producer ends the start for it, with the message of
+  Spring Boot. It looks at every configuration source except the system properties and the
+  environment variables.
+- The deployment module now has no class besides its build steps. Javadoc refuses to build the
+  documentation of a module without a public class, and Maven Central wants the documentation of
+  every jar. `maven.javadoc.skip` is for a module which publishes nothing, and this one is
+  published. So `Camunda7IntegrationProcessor` is public, with a documented constructor. Quarkus
+  does not care whether a processor is public.
+
+#### Keys of this adapter below the id of another type
+
+In an application with two adapters, the configuration classes of both together decide which keys
+are known. The overlay of this adapter knows `table-prefix` below every adapter id. So
+`vanillabp.adapters.c8.table-prefix` passes the check for unknown keys on Quarkus, and the platform
+counts it as read on Spring Boot, although nothing reads it there. This is what decision 72 already
+refuses for the keys a fork declares.
+
+So the adapter ends the start for a key of its overlay below an id which is no Camunda 7 adapter id,
+on all four levels: the adapter, the workflow module, the workflow and the task. The ids of type
+`camunda7` come from `MigrationAdapterProperties.adapterTypes()`, as everywhere. The message has the
+same words as the one for the keys of a fork.
+
+A key which another part reads as well is left alone. The Camunda 8 adapter reads `tenant-id`,
+`allow-listeners` and `accept-unscoped-identifiers` too. And a fork of Camunda 7 reads every key of
+this adapter, which matters because an application moves to a fork by running both adapters side
+by side. So the check needs to know which keys the other parts read. It takes them from their
+configuration classes, as patterns with `*` for an id. It does not list other adapters or their
+types, so the forks take the check over by the sync unchanged.
+
+- `Camunda7KeysBelowOtherAdapters` in `core` compares the keys of the configuration against the
+  patterns of this adapter and against the patterns of all other parts. It compares names the way
+  both platforms bind them: case, dashes and underscores do not matter.
+- On Quarkus only the build knows the mappings of every extension. The deployment module takes the
+  patterns from the build (`ConfigurationBuildItem`) and hands them to the recorder
+  `Camunda7QuarkusKeysOfOtherAdapters`. The engine producer runs the check at startup.
+- On Spring Boot, `Camunda7KeysBelowOtherAdaptersCheck` reads the patterns from the types of every
+  `@ConfigurationProperties` class below `vanillabp`, the way Spring Boot binds a JavaBean. It runs
+  when every singleton exists. A test showed that without it Spring Boot started with such a key.
+
+What it does not cover: in an application with three adapter types, a key which one of the other
+two reads passes below the id of the third. Only the platform could know which key belongs to which
+type, and it does not ask the adapters for that. A key of an application's own configuration class
+below `vanillabp` is not looked at on Quarkus, because the build hands over the mappings of the
+extensions only.
+
+#### Where it is referred to
+
+- Decisions 69 and 72 in `DECISIONS.md` (see above).
+- `Camunda7IntegrationProcessor` (`quarkus/deployment`), its type javadoc and
+  `rememberTheKeysEachMappingReads`.
+- `VanillaBpCamunda7Properties#ignoreSuspendedProcessDefinitions` (`quarkus/runtime`).
+- `Camunda7KeysBelowOtherAdapters` (`core`), `Camunda7QuarkusKeysOfOtherAdapters` (`quarkus/runtime`)
+  and `Camunda7KeysBelowOtherAdaptersCheck` (`spring-boot`).
+- `README.md`, the section "A suspended version counts, and how to get past it once".
+- The tests `Camunda7KeysBelowOtherAdaptersTest` (core), `KeysBelowAnotherAdapterTypeTest`
+  (spring-boot), and in `quarkus/deployment` `Camunda7TypoInTheAdapterSectionEndsTheStartTest`,
+  `Camunda7TypoInAWorkflowSectionEndsTheStartTest`,
+  `Camunda7KeysBelowAnotherAdapterTypeEndTheStartTest`,
+  `Camunda7EmergencyExitAsSystemPropertyTest` and
+  `Camunda7EmergencyExitAsConfigurationEndsTheStartTest`.
+
