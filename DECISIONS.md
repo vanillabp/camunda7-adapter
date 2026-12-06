@@ -2956,3 +2956,108 @@ against the sleep:
 - the Operaton and CIB seven adapters get the same keys through the sync. Each of them keeps its
   own inventory and decision log.
 
+### 72. A fork adds keys in files of its own, through `Camunda7AdditionalKeys`
+
+Decided on 2026-12-06, in the story "Let a fork add job executor keys in files of its own". The
+shape of the extension point is the story's default answer. The maintainer has not reviewed it
+yet.
+
+This is an addendum to decision 71.
+
+#### What was wrong
+
+The Operaton and CIB seven adapters take the code of this adapter by a nightly sync. A fork
+changes code only where its engine differs. Every line it adds to a synced file comes back as a
+merge conflict at the next sync which touches the same place. The keys of CIB seven 3.0 for
+expression hardening showed it: their lines in the engine properties, the Quarkus mapping, the
+producer and the Spring metadata conflicted with the job executor keys of decision 71. Operaton
+2.2 has a setting this adapter does not know, `jobExecutorAcquireWithSkipLocked`. Decision 71
+said it belongs into the block `job-executor`, but a fork could only add it by editing synced
+files.
+
+#### The decision
+
+A fork adds a key in files which only its `main` has. The sync writes the branch `generated`
+from a commit of this adapter and `main` merges it, so a file which `generated` never had stays
+untouched. Three files are enough, all in `core`:
+
+- a class which implements `Camunda7AdditionalKeys`. It names its keys below
+  `vanillabp.adapters.<id>.`, each with a type (`Boolean`, `Integer`, `Long` or `String`). It
+  may check the values beyond their type in `validate`, and it hands them to the engine in
+  `applyTo`. The interface needs no Spring and no Quarkus.
+- a line in `META-INF/services` which names the class. Both platforms find it with
+  `ServiceLoader`.
+- a `META-INF/spring-configuration-metadata.json` with the description of each key for the IDE.
+  The configuration processor of the module `spring-boot` merges only one hand-written file,
+  which is synced. Spring Boot's tools read the metadata of every jar, so the file in the jar of
+  `core` is found as well. `EveryAdditionalKeyIsKnownToTheIdeTest` holds the keys against it.
+
+A name may hold dots, so the same interface serves a key of the job executor
+(`job-executor.acquire-with-skip-locked`) and a key at the adapter level. A name which the
+adapter reads itself, or which two classes declare, ends the start.
+
+Both platforms read each declared key as text and give it to `Camunda7AdditionalSettings`, which
+parses it. So a wrong value gets the same message on both platforms. A boolean is only `true` or
+`false`, in any case: Quarkus would also read `yes`, `on` or `y` as true, and Spring Boot does not
+know `y`. An empty value counts as not set, because Quarkus cannot tell it from a missing one.
+The problems of the values join the one message which ends the start because of the job executor
+settings. Its headline names the job executor only where no additional key is wrong.
+`applyTo` runs after the job executor keys of the adapter and before the engine plugins of the
+application.
+
+How the platforms count a declared key as read:
+
+- On Spring Boot the platform writes down every key which a `@ConfigurationProperties` class
+  took over, with a bind handler of a `ConfigurationPropertiesBindHandlerAdvisor`. A declared key
+  has no such class, because its name is known only at runtime. So the engine holder binds each
+  declared key by itself, with the bind handlers of every advisor of the application. Exactly the
+  declared keys count as read, and a key next to them still ends the start.
+- On Quarkus the adapter registers `Camunda7QuarkusAdditionalKeys` as a `ConfigBuilder`, for the
+  configuration of static init and for the runtime configuration. Both check `vanillabp`, because
+  the overlay `VanillaBpCamunda7Properties` is safe at static init. The builder tells SmallRye to
+  leave `vanillabp.adapters.*.<name>` alone, for each declared name and nothing else. The engine producer reads the value with `Config`. The
+  pattern holds for every adapter id, so the producer ends the start where a declared key stands
+  below an id which is no Camunda 7 adapter, as Spring Boot does.
+
+A test which needs a fork's class writes the line in `META-INF/services` itself, with the file
+name taken from the class. A file in the test resources would keep its name in the sync, while
+the recipe renames the class it names. The new types carry `Camunda7` in their names, so the
+type renames of both forks' recipes cover them without a new rule.
+
+#### What the check for unknown keys does on Quarkus today
+
+The check for unknown keys does not run on Quarkus in an application with this adapter, with or
+without this decision. The deployment module has an empty BUILD_TIME mapping with the prefix
+`vanillabp`. Where a BUILD_TIME mapping and a RUN_TIME mapping share a prefix, Quarkus tells the
+runtime configuration to ignore every key below that prefix. Quarkus then only logs a warning
+for a key nobody reads ("Unrecognized configuration key"), and the start goes on.
+
+The mapping stays for now. Without it, 47 of the 55 Quarkus test classes of this adapter end
+their start because of keys which are read but which SmallRye does not count: list elements such
+as `declared-aggregate-values[0]` below a workflow, and the emergency exit
+`vanillabp.ignore-suspended-process-definitions` as a system property. That is a story of its
+own, together with the platform. Until then `Camunda7AdditionalKeysUnknownCheckTest` holds the
+SmallRye part directly: with the builder exactly the declared keys pass, without it a declared
+key is reported. With the mapping removed for a trial, a booted application reported a typo next
+to the declared key and did not report the declared key itself.
+
+#### What it does not cover yet
+
+- A list value. The expression hardening of CIB seven has lists (`execution-allow-list`,
+  `denied-expression-access`, `allowed-filter-expressions`). A list type needs a binding of
+  `List<String>` on Spring Boot and a pattern for indexed keys on Quarkus.
+- A setting which the plugin watch of decision 61 should guard. CIB seven adds its hardening
+  settings to that watch. The interface would need a method which names such settings.
+
+#### Where it is referred to
+
+- `core/src/main/java/io/vanillabp/camunda7/engine/Camunda7AdditionalKeys.java` (type javadoc)
+- `Camunda7EngineHolder` (Spring Boot) and `Camunda7QuarkusEngineHolder` (Quarkus), where the
+  keys are read, checked and applied
+- `Camunda7IntegrationProcessor` and `Camunda7QuarkusAdditionalKeys` (Quarkus)
+- `CONTRIBUTING.md`, section "Forks"
+- the tests `Camunda7AdditionalSettingsTest` (core), `Camunda7AdditionalKeysTest` and
+  `EveryAdditionalKeyIsKnownToTheIdeTest` (Spring Boot), and on Quarkus
+  `Camunda7AdditionalKeysTest`, `Camunda7AdditionalKeyWrongValueTest`,
+  `Camunda7AdditionalKeyOfAnotherAdapterTest` and `Camunda7AdditionalKeysUnknownCheckTest`
+

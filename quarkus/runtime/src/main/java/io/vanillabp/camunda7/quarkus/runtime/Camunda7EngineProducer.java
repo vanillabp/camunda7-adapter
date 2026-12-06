@@ -98,6 +98,11 @@ public class Camunda7EngineProducer {
         .sorted()
         .toList();
 
+    // a key a fork declares stands below every adapter id for the check of unknown keys. Below
+    // an id of another type nothing reads it, so it ends the start
+    Camunda7QuarkusAdditionalKeys
+        .endTheStartOnKeysOfOtherAdapters(camunda7AdapterIds, ConfigProvider.getConfig().getPropertyNames());
+
     // a key of the engine's own Quarkus extension would change nothing, and Quarkus only
     // warns about it. So it ends the start, with what to write instead
     if (!camunda7AdapterIds.isEmpty()) {

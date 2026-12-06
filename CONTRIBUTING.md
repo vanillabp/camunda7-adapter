@@ -171,6 +171,96 @@ more.
 `main` has a ruleset which requires two green checks before a merge. `publish` is the build of
 that workflow. `orphaned-javadoc-check` is the *Checks* workflow, which runs the script named above. While one of them is red, GitHub does not offer the merge.
 
+## Forks
+
+The Operaton adapter and the CIB seven adapter take the code of this repository by a nightly sync.
+Their `bin/sync-from-camunda7.sh` writes the branch `generated` from a commit of this repository,
+and their `main` merges it. A line which a fork adds to a synced file comes back as a merge
+conflict whenever this repository changes the same place. A file which only the fork's `main`
+has is safe: the sync never writes it, so the merge keeps it. Give such a file a name of your
+own, so this repository never adds a file with the same name.
+
+### Adding a key in files of your own
+
+`Camunda7AdditionalKeys` in `core` lets a fork add a key below `vanillabp.adapters.<id>.` without
+touching a synced file. It works for a key of the job executor and for a key at the adapter level.
+See decision 72 in [`DECISIONS.md`](./DECISIONS.md). A fork writes three files, all in `core`. This
+is how the Operaton adapter would add `job-executor.acquire-with-skip-locked`:
+
+1. The class, for example `core/src/main/java/io/vanillabp/operaton/engine/OperatonSkipLockedKeys.java`:
+
+   ```java
+   public final class OperatonSkipLockedKeys implements OperatonAdditionalKeys {
+
+     static final String ACQUIRE_WITH_SKIP_LOCKED = "job-executor.acquire-with-skip-locked";
+
+     public OperatonSkipLockedKeys() {
+     }
+
+     @Override
+     public List<OperatonAdditionalKey> keys() {
+       return List.of(OperatonAdditionalKey.ofBoolean(ACQUIRE_WITH_SKIP_LOCKED));
+     }
+
+     @Override
+     public void applyTo(
+         final OperatonAdditionalSettings settings,
+         final ProcessEngineConfigurationImpl configuration,
+         final JobExecutor jobExecutor) {
+       configuration.setJobExecutorAcquireWithSkipLocked(settings
+           .booleanOf(ACQUIRE_WITH_SKIP_LOCKED)
+           .orElse(false));
+     }
+
+   }
+   ```
+
+   A check beyond the type goes into `validate`. Its problems join the one message which ends the
+   start because of the engine settings.
+
+2. The registration, `core/src/main/resources/META-INF/services/io.vanillabp.operaton.engine.OperatonAdditionalKeys`,
+   with one line: `io.vanillabp.operaton.engine.OperatonSkipLockedKeys`.
+
+3. The description for the IDE, `core/src/main/resources/META-INF/spring-configuration-metadata.json`.
+   It describes the key under the adapter id which is also the adapter type, with its type, a
+   description and the default:
+
+   ```json
+   {
+     "properties": [
+       {
+         "name": "vanillabp.adapters.operaton.job-executor.acquire-with-skip-locked",
+         "type": "java.lang.Boolean",
+         "description": "Whether the job executor fetches its jobs with SKIP LOCKED.",
+         "defaultValue": false
+       }
+     ]
+   }
+   ```
+
+   The configuration processor of the module `spring-boot` reads only one hand-written file, and
+   that file is synced. Spring Boot's tools merge the metadata of every jar, so they find a second
+   file in the jar of `core` as well. `EveryAdditionalKeyIsKnownToTheIdeTest` fails while a key has
+   no description there.
+
+Nothing else is needed. Both platforms find the class through `ServiceLoader`, read the key as text
+and parse it with the same rules. On Spring Boot the adapter binds each declared key with the bind
+handlers of the platform, so the check for keys nobody reads counts it as read. A key next to it
+which nobody declares still ends the start. On Quarkus the adapter tells the configuration to leave
+exactly the declared names alone. Decision 72 says why Quarkus does not yet end the start for an
+unknown key below `vanillabp` at all.
+
+A fork cannot declare:
+
+- a key the adapter reads itself, such as `job-executor.lock-time`. The start ends and says so.
+- a value which is not a `Boolean`, an `Integer`, a `Long` or a `String`. A list needs a new type
+  here first.
+
+A test of a fork writes the line in `META-INF/services` itself, and takes the file name from the
+class (`addAsServiceProvider` on Quarkus, `SpringBootTestApplication` on Spring Boot). A file in
+the test resources keeps its name in the sync, while the recipe renames the class it names. The
+tests of this repository do it that way, see `Camunda7AdditionalKeysTest` of each platform.
+
 ## License
 
 VanillaBP is published under the [Apache License, Version 2.0](./LICENSE), and by contributing you

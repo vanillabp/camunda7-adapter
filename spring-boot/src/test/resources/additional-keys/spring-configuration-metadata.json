@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.acquire-exclusive-over-process-hierarchies",
+      "type": "java.lang.Boolean",
+      "description": "A key the way a fork describes one in a metadata file of its own: whether the job executor locks exclusive jobs over the whole hierarchy of called processes.",
+      "defaultValue": false
+    }
+  ]
+}
