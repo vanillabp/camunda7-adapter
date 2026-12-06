@@ -18,6 +18,9 @@ import org.slf4j.LoggerFactory;
  * command is asked to wake the acquisition ({@link Camunda7WakeupAfterCommit}). Second, jobs
  * are acquired by due date. The executor wakes for the earliest due job. If it then acquired
  * in some other order, it would pick the wrong job where more are due than one cycle takes.
+ * An order by priority or by kind of job, which the application asks for with its own keys,
+ * comes before the due date and is not touched here. See decision 71 in the repository's
+ * DECISIONS.md.
  * Third, the engine's metrics reporter is switched off, unless
  * <code>db-metrics-reporting</code> says otherwise. It writes through a database command
  * every 900 seconds. So it would wake an engine four times an hour, which was meant to stay
@@ -104,8 +107,10 @@ public final class Camunda7JobExecutorSleep {
                 date now, which is not the engine's default, so add a database index on the due date of \
                 the ACT_RU_JOB table (see \
                 https://docs.camunda.org/manual/7.24/user-guide/process-engine/the-job-executor/). The \
-                setting 'jobExecutorPreferTimerJobs' is left as the engine has it, because a preference \
-                between kinds of job is not what this feature needs.""",
+                keys 'vanillabp.adapters.{}.job-executor.acquire-by-priority' and \
+                '...prefer-timer-jobs' still work. They order the jobs which are due, and the due date \
+                comes after them.""",
+            adapterId,
             adapterId);
     if (properties.reportsMetricsToTheDatabase()) {
       log

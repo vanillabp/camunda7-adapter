@@ -154,9 +154,12 @@ engine, and the starter read `camunda.bpm.*`. Version 2 builds the engine itself
 `vanillabp.adapters.<id>.*`. A key left over from version 1 would change nothing, so the boot ends
 and lists every such key with what to write instead. For example, `camunda.bpm.history-level`
 becomes `vanillabp.adapters.<id>.history-level`, and `camunda.bpm.database.schema-update` becomes
-`vanillabp.adapters.<id>.database-schema-update`. For a setting which has no key in version 2,
-such as `camunda.bpm.job-execution.*` or `camunda.bpm.generic-properties.*`, the message points
-to a `ProcessEnginePlugin` bean of your application. The `camunda.bpm.eventing.*` keys have no
+`vanillabp.adapters.<id>.database-schema-update`. The keys of the job executor move below
+`vanillabp.adapters.<id>.job-executor`: `camunda.bpm.job-execution.max-pool-size` becomes
+`vanillabp.adapters.<id>.job-executor.max-pool-size`, and `lock-time-in-millis` becomes
+`lock-time`, still in milliseconds. For a setting which has no key in version 2, such as
+`camunda.bpm.generic-properties.*`, the message points to a `ProcessEnginePlugin` bean of your
+application. The `camunda.bpm.eventing.*` keys have no
 successor on purpose: use `@WorkflowTask`, `@TaskEvent` and `@WorkflowEnded` instead. With the
 module `camunda7-adapter-spring-boot-webapps`, `camunda.bpm.webapp.*` and `camunda.bpm.enabled`
 are read and may stay. With Camunda's starter `camunda-bpm-spring-boot-starter-external-task-client`,
@@ -343,10 +346,13 @@ version 1 made them. So your handlers still run on job executor threads, and the
 the same number of transactions per task. The dispatch threads of the outbox are new and run next
 to it. Both use the database your workflow aggregates live in.
 
-If your application had raised `camunda.bpm.job-execution.max-pool-size`, look at
+If your application had raised `camunda.bpm.job-execution.max-pool-size`, write the value as
+`vanillabp.adapters.<id>.job-executor.max-pool-size`, and look at
 `vanillabp.outbox.dispatch-threads` as well. Camunda's Spring Boot starter starts the job executor
 with three threads and grows it to ten. That pool used to carry VanillaBP's starts along with the
-engine's own work. Now four dispatch threads carry them.
+engine's own work. Now four dispatch threads carry them. The queue in front of the pool holds ten
+jobs on Spring Boot, where the starter of version 1 held three. Write
+`vanillabp.adapters.<id>.job-executor.queue-capacity: 3` to keep the old size.
 
 ### A task of a suspended workflow raises an exception of the SPI
 

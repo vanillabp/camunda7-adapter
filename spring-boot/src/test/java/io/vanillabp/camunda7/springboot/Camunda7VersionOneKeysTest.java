@@ -86,9 +86,66 @@ public class Camunda7VersionOneKeysTest {
     // 'job-execution.wakeup' is more specific than the group 'job-execution' around it, so it wins
     Assertions.assertFalse(message.contains("'camunda.bpm.job-execution.wakeup': "
         + noKeyYet), message);
-    // the rest of the group still has no key of version 2
-    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.max-wait': "
-        + noKeyYet), message);
+    // the other keys of the group have keys of version 2 below 'job-executor'
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.max-wait': Write "
+        + "'vanillabp.adapters.c7.job-executor.max-wait' instead."), message);
+
+  }
+
+  @Test
+  @DisplayName("Every key of the job executor of version 1 names its key below 'job-executor'")
+  public void theKeysOfTheJobExecutorNameTheirSuccessors() {
+
+    final var message = messageFor(
+        List.of("c7"),
+        false,
+        "camunda.bpm.job-execution.core-pool-size",
+        "camunda.bpm.job-execution.max-pool-size",
+        "camunda.bpm.job-execution.queue-capacity",
+        "camunda.bpm.job-execution.max-jobs-per-acquisition",
+        "camunda.bpm.job-execution.lock-time-in-millis",
+        "camunda.bpm.job-execution.wait-time-in-millis",
+        "camunda.bpm.job-execution.wait-increase-factor",
+        "camunda.bpm.job-execution.backoff-time-in-millis",
+        "camunda.bpm.job-execution.max-backoff",
+        "camunda.bpm.job-execution.backoff-decrease-threshold",
+        "camunda.bpm.job-executor-acquire-by-priority",
+        "camunda.bpm.job-execution.enabled",
+        "camunda.bpm.job-execution.keep-alive-seconds",
+        "CAMUNDA_BPM_JOB_EXECUTION_MAX_POOL_SIZE");
+
+    Assertions.assertNotNull(message);
+    for (final var key : List
+        .of(
+            "core-pool-size",
+            "max-pool-size",
+            "queue-capacity",
+            "max-jobs-per-acquisition",
+            "wait-increase-factor",
+            "max-backoff",
+            "backoff-decrease-threshold")) {
+      Assertions.assertTrue(
+          message.contains("'camunda.bpm.job-execution.%s': Write 'vanillabp.adapters.c7.job-executor.%s' instead."
+              .formatted(key, key)),
+          message);
+    }
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.lock-time-in-millis': Write "
+        + "'vanillabp.adapters.c7.job-executor.lock-time' instead. The value is a number of milliseconds, as "
+        + "before."), message);
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.wait-time-in-millis': Write "
+        + "'vanillabp.adapters.c7.job-executor.wait-time' instead."), message);
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.backoff-time-in-millis': Write "
+        + "'vanillabp.adapters.c7.job-executor.backoff-time' instead."), message);
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-executor-acquire-by-priority': Write "
+        + "'vanillabp.adapters.c7.job-executor.acquire-by-priority' instead."), message);
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.enabled': VanillaBP starts the job "
+        + "executor when workflow processing starts"), message);
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.keep-alive-seconds': VanillaBP has no key "
+        + "for it."), message);
+    Assertions.assertTrue(message.contains("'CAMUNDA_BPM_JOB_EXECUTION_MAX_POOL_SIZE': Write "
+        + "'vanillabp.adapters.c7.job-executor.max-pool-size' instead."), message);
+    // a thread pool which the adapter builds cannot be reached by an engine plugin
+    Assertions.assertFalse(message.contains("ProcessEnginePlugin"), message);
 
   }
 
@@ -151,8 +208,8 @@ public class Camunda7VersionOneKeysTest {
     Assertions.assertFalse(message.contains("server.port"), message);
     final var noKeyYet = "Version 2 has no key for this yet. Set the value in a ProcessEnginePlugin bean of your "
         + "application.";
-    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.core-pool-size': "
-        + noKeyYet), message);
+    Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.core-pool-size': Write "
+        + "'vanillabp.adapters.c7.job-executor.core-pool-size' instead."), message);
     // the adapter sets this one itself, so it needs no key
     Assertions.assertTrue(message.contains("'camunda.bpm.job-execution.deployment-aware': VanillaBP sets it"), message);
     Assertions.assertTrue(message.contains("'camunda.bpm.id-generator': Write 'vanillabp.adapters.c7.id-generator' "
@@ -252,7 +309,8 @@ public class Camunda7VersionOneKeysTest {
     Assertions.assertTrue(
         message.contains("'CAMUNDA_BPM_HISTORY_LEVEL_DEFAULT': Write 'vanillabp.adapters.c7.history-level' instead."),
         message);
-    Assertions.assertTrue(message.contains("'CAMUNDA_BPM_JOB_EXECUTION_MAX_WAIT': Version 2 has no key"), message);
+    Assertions.assertTrue(message.contains("'CAMUNDA_BPM_JOB_EXECUTION_MAX_WAIT': Write "
+        + "'vanillabp.adapters.c7.job-executor.max-wait' instead."), message);
     Assertions.assertTrue(message.contains("'CAMUNDA_BPM_ENABLED': VanillaBP builds an engine"), message);
 
   }
@@ -306,8 +364,8 @@ public class Camunda7VersionOneKeysTest {
         message);
     Assertions.assertTrue(message.contains("  - 'operaton.bpm.database.schema-update': Write "
         + "'vanillabp.adapters.c7.database-schema-update' instead."), message);
-    Assertions.assertTrue(message.contains("  - 'OPERATON_BPM_JOB_EXECUTION_MAX_WAIT': Version 2 has no key"),
-        message);
+    Assertions.assertTrue(message.contains("  - 'OPERATON_BPM_JOB_EXECUTION_MAX_WAIT': Write "
+        + "'vanillabp.adapters.c7.job-executor.max-wait' instead."), message);
     Assertions.assertTrue(message.contains("  - 'operaton.bpm.client.base-url': Add the Spring Boot starter of the "
         + "external task client of Camunda 7"), message);
     Assertions.assertTrue(message.contains("  - 'operaton.bpm.webapp.application-path': Add the module "

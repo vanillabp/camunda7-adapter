@@ -49,6 +49,14 @@ final class Camunda7EngineExtensionKeys {
   private static final String UNKNOWN = "Nothing in VanillaBP reads this key. Remove it.";
 
   /**
+   * The successor of a key of the job executor. <code>%%1$s</code> stays for the adapter id, and
+   * the key below <code>job-executor</code> is filled in here.
+   */
+  private static final String JOB_EXECUTOR_KEY = "Write 'vanillabp.adapters.%%1$s.job-executor.%s' instead.";
+
+  private static final String IN_MILLISECONDS = " The value is a number of milliseconds, as before.";
+
+  /**
    * What became of a group of keys.
    *
    * @param key The key below <code>quarkus.&lt;name&gt;.</code>. It also covers every key below
@@ -92,7 +100,40 @@ final class Camunda7EngineExtensionKeys {
               "generic-config.job-executor-deployment-aware", "VanillaBP sets it: the job executor always fetches "
                   + "only the jobs of the deployments of your workflow modules. Remove it."),
           new Rule(
-              "job-executor", NO_KEY_YET));
+              "generic-config.job-executor-acquire-by-priority", JOB_EXECUTOR_KEY.formatted("acquire-by-priority")),
+          new Rule(
+              "generic-config.job-executor-prefer-timer-jobs", JOB_EXECUTOR_KEY.formatted("prefer-timer-jobs")),
+          new Rule(
+              "generic-config.job-executor-priority-range-min", JOB_EXECUTOR_KEY.formatted("priority-range-min")),
+          new Rule(
+              "generic-config.job-executor-priority-range-max", JOB_EXECUTOR_KEY.formatted("priority-range-max")),
+          new Rule(
+              "job-executor", NO_KEY_YET),
+          new Rule(
+              "job-executor.thread-pool.max-pool-size", JOB_EXECUTOR_KEY.formatted("max-pool-size")),
+          new Rule(
+              "job-executor.thread-pool.queue-size", JOB_EXECUTOR_KEY.formatted("queue-capacity")),
+          new Rule(
+              "job-executor.generic-config.max-jobs-per-acquisition", JOB_EXECUTOR_KEY
+                  .formatted("max-jobs-per-acquisition")),
+          new Rule(
+              "job-executor.generic-config.lock-time-in-millis", JOB_EXECUTOR_KEY
+                  .formatted("lock-time") + IN_MILLISECONDS),
+          new Rule(
+              "job-executor.generic-config.wait-time-in-millis", JOB_EXECUTOR_KEY
+                  .formatted("wait-time") + IN_MILLISECONDS),
+          new Rule(
+              "job-executor.generic-config.max-wait", JOB_EXECUTOR_KEY.formatted("max-wait")),
+          new Rule(
+              "job-executor.generic-config.wait-increase-factor", JOB_EXECUTOR_KEY.formatted("wait-increase-factor")),
+          new Rule(
+              "job-executor.generic-config.backoff-time-in-millis", JOB_EXECUTOR_KEY
+                  .formatted("backoff-time") + IN_MILLISECONDS),
+          new Rule(
+              "job-executor.generic-config.max-backoff", JOB_EXECUTOR_KEY.formatted("max-backoff")),
+          new Rule(
+              "job-executor.generic-config.backoff-decrease-threshold", JOB_EXECUTOR_KEY
+                  .formatted("backoff-decrease-threshold")));
 
   /**
    * Ends the start if the configuration holds a key of the engine's Quarkus extension. All

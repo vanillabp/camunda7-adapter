@@ -160,6 +160,14 @@ final class Camunda7VersionOneKeys {
   private static final String REMOVE_IT = "Remove it.";
 
   /**
+   * The successor of a key of the job executor. <code>%%1$s</code> stays for the adapter id, and
+   * the key below <code>job-executor</code> is filled in here.
+   */
+  private static final String JOB_EXECUTOR_KEY = "Write 'vanillabp.adapters.%%1$s.job-executor.%s' instead.";
+
+  private static final String IN_MILLISECONDS = " The value is a number of milliseconds, as before.";
+
+  /**
    * What became of a group of keys.
    *
    * @param key The key below <code>camunda.bpm.</code>, or below the prefix of the engine's
@@ -208,9 +216,37 @@ final class Camunda7VersionOneKeys {
           new Rule(
               "job-execution.wakeup", "Write 'vanillabp.adapters.%1$s.sleep-until-something-is-due' instead."),
           new Rule(
-              "job-execution", NO_KEY_YET),
+              "job-execution.enabled", "VanillaBP starts the job executor when workflow processing starts, and stops "
+                  + "it with the application. "
+                  + REMOVE_IT),
           new Rule(
-              "job-executor-acquire-by-priority", NO_KEY_YET),
+              "job-execution.keep-alive-seconds", "VanillaBP has no key for it. The threads above the core size stop "
+                  + "after 60 seconds without work. "
+                  + REMOVE_IT),
+          new Rule(
+              "job-execution.core-pool-size", JOB_EXECUTOR_KEY.formatted("core-pool-size")),
+          new Rule(
+              "job-execution.max-pool-size", JOB_EXECUTOR_KEY.formatted("max-pool-size")),
+          new Rule(
+              "job-execution.queue-capacity", JOB_EXECUTOR_KEY.formatted("queue-capacity")),
+          new Rule(
+              "job-execution.max-jobs-per-acquisition", JOB_EXECUTOR_KEY.formatted("max-jobs-per-acquisition")),
+          new Rule(
+              "job-execution.lock-time-in-millis", JOB_EXECUTOR_KEY.formatted("lock-time") + IN_MILLISECONDS),
+          new Rule(
+              "job-execution.wait-time-in-millis", JOB_EXECUTOR_KEY.formatted("wait-time") + IN_MILLISECONDS),
+          new Rule(
+              "job-execution.max-wait", JOB_EXECUTOR_KEY.formatted("max-wait")),
+          new Rule(
+              "job-execution.wait-increase-factor", JOB_EXECUTOR_KEY.formatted("wait-increase-factor")),
+          new Rule(
+              "job-execution.backoff-time-in-millis", JOB_EXECUTOR_KEY.formatted("backoff-time") + IN_MILLISECONDS),
+          new Rule(
+              "job-execution.max-backoff", JOB_EXECUTOR_KEY.formatted("max-backoff")),
+          new Rule(
+              "job-execution.backoff-decrease-threshold", JOB_EXECUTOR_KEY.formatted("backoff-decrease-threshold")),
+          new Rule(
+              "job-executor-acquire-by-priority", JOB_EXECUTOR_KEY.formatted("acquire-by-priority")),
           new Rule(
               "generic-properties", NO_KEY_YET),
           new Rule(

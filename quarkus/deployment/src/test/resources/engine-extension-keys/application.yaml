@@ -10,9 +10,13 @@ quarkus:
     datasource: engine
     generic-config:
       history: full
+      job-executor-acquire-by-priority: true
+      enable-exceptions-after-unhandled-bpmn-error: true
     job-executor:
       thread-pool:
         max-pool-size: 4
+      generic-config:
+        lock-time-in-millis: 60000
 vanillabp:
   adapters:
     c7:

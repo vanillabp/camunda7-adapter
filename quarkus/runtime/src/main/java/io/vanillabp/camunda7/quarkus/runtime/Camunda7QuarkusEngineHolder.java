@@ -31,7 +31,10 @@ import jakarta.transaction.TransactionManager;
  *       The engine keeps its own thread pool. It does not use a context-propagating
  *       {@code ManagedExecutor}. With the classloader pinned, the own pool does the job,
  *       and the C7 family runs in JVM mode only.</li>
- *   <li>the job executor. Its activation is DEFERRED until the deployment pipeline calls
+ *   <li>the job executor, the engine's own {@code DefaultJobExecutor} with its own thread
+ *       pool. The keys below <code>job-executor</code> size the pool (3 core threads, 10 at
+ *       most and a queue of 3 by default, as the engine builds it) and say how jobs are
+ *       fetched. Its activation is DEFERRED until the deployment pipeline calls
  *       {@code startWorkflowProcessing}. The shared {@link Camunda7JobExecutorLifecycle}
  *       counts the modules, with the same semantics as on Spring Boot.</li>
  *   <li>where <code>sleep-until-something-is-due</code> is configured, the core's
@@ -187,16 +190,25 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
     // application deployed before, so workflows on older versions keep running. See
     // decision 59 in the repository's DECISIONS.md
     configuration.setJobExecutorDeploymentAware(true);
+    // the keys of the job executor are checked before anything is built from them
+    final var jobExecutorSettings = properties.getJobExecutor();
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.validate(adapterId, jobExecutorSettings);
     // an adapter id which may let its engine sleep needs the acquisition loop which asks
-    // for the next due date. The executor itself installs that loop. Without the sleep
-    // the engine builds its own executor, exactly as before
-    if (properties.sleepsUntilSomethingIsDue()) {
-      configuration.setJobExecutor(new io.vanillabp.camunda7.engine.Camunda7SleepingJobExecutor(adapterId));
-    }
+    // for the next due date. The executor itself installs that loop. Without the sleep it is
+    // the executor the engine would build itself. The adapter builds it here, so that the
+    // keys of the job executor reach it before the engine starts it
+    final var jobExecutor = properties.sleepsUntilSomethingIsDue()
+        ? new io.vanillabp.camunda7.engine.Camunda7SleepingJobExecutor(adapterId)
+        : new org.camunda.bpm.engine.impl.jobexecutor.DefaultJobExecutor();
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.applyThreadPoolTo(jobExecutor, jobExecutorSettings);
+    configuration.setJobExecutor(jobExecutor);
     // what an idle engine may stop doing: it waits for the next due date and does not
     // poll, it wakes on a commit, and it leaves the metrics reporter's timer alone. This
     // is applied for every adapter id, because the metrics reporter is a setting of its own
     io.vanillabp.camunda7.engine.Camunda7JobExecutorSleep.applyTo(adapterId, configuration, properties);
+    // how the job executor fetches, locks and orders jobs. The sleep above has added the order
+    // by due date, and these keys add theirs in front of it
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.applyTo(configuration, jobExecutor, jobExecutorSettings);
 
     // the FEEL implementation decisions are evaluated with. The older one needs no FEEL
     // engine library, which is what an application needs next to the Operaton adapter

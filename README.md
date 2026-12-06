@@ -134,6 +134,27 @@ vanillabp:
       # adapter sets itself, like the class loader. Each change gets a WARN.
       # Default: false, which ends the start - see 'Embedded-engine wiring' below.
       allow-plugins-to-change-adapter-settings: true
+      # OPTIONAL: the job executor of this engine. Only the adapter level exists.
+      # Every default is what the adapter did before these keys existed. Times
+      # are in milliseconds. See 'The job executor and its keys' below.
+      job-executor:
+        core-pool-size: 3
+        max-pool-size: 10
+        # default: 10 on Spring Boot, 3 on Quarkus
+        queue-capacity: 10
+        max-jobs-per-acquisition: 3
+        lock-time: 300000
+        wait-time: 5000
+        max-wait: 60000
+        wait-increase-factor: 2
+        backoff-time: 0
+        max-backoff: 0
+        backoff-decrease-threshold: 100
+        acquire-by-priority: false
+        prefer-timer-jobs: false
+        # only together with acquire-by-priority; no bound by default
+        priority-range-min: 0
+        priority-range-max: 100
 ```
 
 On Spring Boot, declare the additional datasource bean with
@@ -234,6 +255,42 @@ difference the datasource makes
 `repeatedDeliveryOnTheSharedDataSourceRunsTheHandlerAgain`). `Camunda7MissingDeliveryLogIT`
 tests what the startup says about a missing delivery log in each mode.
 
+### The job executor and its keys
+
+The keys below `vanillabp.adapters.<id>.job-executor` set the thread pool of the job executor,
+how it fetches and locks jobs, and in which order. They belong to the whole engine, so they exist
+at the adapter level only. Every default is what the adapter did before the keys existed: the
+engine's own default for fetching and order, and for the pool what each platform builds. Spring
+Boot builds a `ThreadPoolTaskExecutor` with 3 core threads, 10 at most and a queue of 10. On
+Quarkus the engine's `DefaultJobExecutor` builds its own pool with 3, 10 and a queue of 3.
+
+`Camunda7JobExecutorSettings` checks the values before the pool exists. It names every wrong value
+at once and says what to write: a number below 1 where at least 1 thread or job is needed,
+`max-pool-size` below `core-pool-size`, `max-wait` below `wait-time`, a `max-backoff` below a
+`backoff-time` (the engine would then not back off at all), `priority-range-min` above
+`priority-range-max`, and a priority range without `acquire-by-priority: true`, which the engine
+would ignore. A value of the wrong type ends the start through Spring Boot's or Quarkus' own
+binding, which names the key.
+
+A key of the job executor is a setting of the application, not one the adapter sets on its own.
+So an engine plugin may change it, without
+`allow-plugins-to-change-adapter-settings` (decision 61). The job executor itself, its activation
+and `jobExecutorDeploymentAware` stay the adapter's.
+
+The keys work together with `sleep-until-something-is-due`. The sleep sets the order by due date,
+and `acquire-by-priority` and `prefer-timer-jobs` come before it. The engine fetches only jobs
+which are due, so a priority orders the jobs which must run now, and the sleep still waits for the
+next due date. `max-jobs-per-acquisition` decides when a cycle is full, and a full cycle never
+sleeps. `wait-time`, `max-wait` and `wait-increase-factor` decide nothing while the engine sleeps,
+except after a due-date question which failed. The backoff keys work as without the sleep. See
+[decision 71](./DECISIONS.md#71-the-job-executor-has-keys-of-the-adapter-and-they-work-together-with-the-due-date-sleep)
+for each key.
+
+`Camunda7JobExecutorSettingsTest` holds the checks and the defaults against the engine.
+`Camunda7AcquireByPriorityWhileSleepingTest` holds that a high-priority job runs first on a
+sleeping engine. `Camunda7JobExecutorKeysTest` holds the keys on a booted application, on Spring
+Boot and on Quarkus.
+
 ### An idle engine lets go of its database
 
 The Camunda 7 job executor does not wait, it polls. Every 5 seconds, widening to 60 while
@@ -268,8 +325,9 @@ acquires in some other order, it picks the wrong job as soon as more jobs are du
 cycle takes. That order needs a database index on the due date of `ACT_RU_JOB`. Camunda
 [documents](https://docs.camunda.org/manual/7.24/user-guide/process-engine/the-job-executor/)
 it, and only the operator can create it in their database. The startup message asks for it.
-The engine's `jobExecutorPreferTimerJobs` stays as it is. Which kind of job to prefer is a
-different question from when to wake up.
+An order the application asks for with `job-executor.acquire-by-priority` or
+`job-executor.prefer-timer-jobs` comes before the due date. Both work with the sleep, see
+[The job executor and its keys](#the-job-executor-and-its-keys).
 
 The engine's metrics reporter goes quiet as well. It has a timer of its own and writes its
 counters through a database command every 900 seconds. That would wake this engine four

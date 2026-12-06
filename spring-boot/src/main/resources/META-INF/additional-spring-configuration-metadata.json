@@ -83,6 +83,93 @@
       "type": "java.lang.Boolean",
       "description": "Whether an engine plugin of the application may change a setting which the adapter sets itself, like the id generator or 'jobExecutorDeploymentAware'. Without it such a change ends the start, and the message names the setting and the plugin. With it each change gets a warning, and the start goes on. Only the adapter level exists, because the settings belong to the engine.",
       "defaultValue": false
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.core-pool-size",
+      "type": "java.lang.Integer",
+      "description": "The number of threads the thread pool of the job executor keeps, even when they have nothing to do. At least 1. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 3
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.max-pool-size",
+      "type": "java.lang.Integer",
+      "description": "The most threads the thread pool of the job executor runs at once. At least 'core-pool-size'. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 10
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.queue-capacity",
+      "type": "java.lang.Integer",
+      "description": "How many acquired jobs wait for a free thread of the job executor. At least 1. Default: 10 on Spring Boot, 3 on Quarkus. Only the adapter level exists, because the setting belongs to the engine."
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.max-jobs-per-acquisition",
+      "type": "java.lang.Integer",
+      "description": "How many jobs one acquisition cycle fetches. A cycle which gets this many is full, and the job executor fetches again at once, also while 'sleep-until-something-is-due' is on. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 3
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.lock-time",
+      "type": "java.lang.Integer",
+      "description": "How long, in milliseconds, a node holds the lock of a job it fetched. After that time another node may fetch the job again. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 300000
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.wait-time",
+      "type": "java.lang.Integer",
+      "description": "How long, in milliseconds, an idle job executor waits before it polls again, at first. While 'sleep-until-something-is-due' is on, the next due date decides the wait instead. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 5000
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.max-wait",
+      "type": "java.lang.Long",
+      "description": "The longest wait, in milliseconds, of an idle job executor between two polls. At least 'wait-time'. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 60000
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.wait-increase-factor",
+      "type": "java.lang.Float",
+      "description": "By how much the wait of an idle job executor grows from one cycle to the next. The backoff after lost locks grows by the same factor. More than 1. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 2
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.backoff-time",
+      "type": "java.lang.Integer",
+      "description": "How long, in milliseconds, the job executor waits after it lost a job to the lock of another node, at first. 0 means no backoff. Set 'max-backoff' as well. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 0
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.max-backoff",
+      "type": "java.lang.Long",
+      "description": "The longest wait, in milliseconds, after lost locks. At least 'backoff-time'. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 0
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.backoff-decrease-threshold",
+      "type": "java.lang.Integer",
+      "description": "After how many cycles without a lost lock the backoff gets shorter again. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": 100
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.acquire-by-priority",
+      "type": "java.lang.Boolean",
+      "description": "Whether the job executor fetches jobs with a higher priority first. It works together with 'sleep-until-something-is-due': the priority orders the jobs which are due, and the due date orders the jobs of one priority. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": false
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.prefer-timer-jobs",
+      "type": "java.lang.Boolean",
+      "description": "Whether the job executor fetches timer jobs before other jobs. Only the adapter level exists, because the setting belongs to the engine.",
+      "defaultValue": false
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.priority-range-min",
+      "type": "java.lang.Long",
+      "description": "The lowest priority the job executor of this engine fetches. Only together with 'acquire-by-priority: true'. No lower bound by default. Only the adapter level exists, because the setting belongs to the engine."
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.job-executor.priority-range-max",
+      "type": "java.lang.Long",
+      "description": "The highest priority the job executor of this engine fetches. Only together with 'acquire-by-priority: true'. No upper bound by default. Only the adapter level exists, because the setting belongs to the engine."
     }
   ]
 }

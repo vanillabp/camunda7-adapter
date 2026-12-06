@@ -1,0 +1,54 @@
+quarkus:
+  datasource:
+    db-kind: h2
+    jdbc:
+      url: jdbc:h2:mem:c7-job-executor-keys-test;DB_CLOSE_DELAY=-1
+  hibernate-orm:
+    schema-management:
+      strategy: drop-and-create
+vanillabp:
+  adapters:
+    c7:
+      type: camunda7
+      name-clash-avoidance: by-adapter
+      sleep-until-something-is-due: true
+      job-executor:
+        core-pool-size: 4
+        max-pool-size: 20
+        queue-capacity: 50
+        max-jobs-per-acquisition: 7
+        lock-time: 60000
+        wait-time: 2000
+        max-wait: 30000
+        wait-increase-factor: 1.5
+        backoff-time: 100
+        max-backoff: 5000
+        backoff-decrease-threshold: 50
+        acquire-by-priority: true
+        prefer-timer-jobs: true
+        priority-range-min: 10
+        priority-range-max: 90
+  prioritized-adapters:
+    - c7
+  workflow-modules:
+    c7-test:
+      adapters:
+        c7:
+          resources-location: classpath:c7-test/processes
+      workflows:
+        CallingProcess:
+          allow-full-sync-with-bpms: true
+          declared-aggregate-values:
+            - '*'
+        EndedProcess:
+          allow-full-sync-with-bpms: true
+          declared-aggregate-values:
+            - '*'
+        QTaskProcess:
+          allow-full-sync-with-bpms: true
+          declared-aggregate-values:
+            - '*'
+        TestProcess:
+          allow-full-sync-with-bpms: true
+          declared-aggregate-values:
+            - '*'
