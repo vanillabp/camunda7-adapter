@@ -199,7 +199,10 @@ is how the Operaton adapter would add `job-executor.acquire-with-skip-locked`:
 
      @Override
      public List<OperatonAdditionalKey> keys() {
-       return List.of(OperatonAdditionalKey.ofBoolean(ACQUIRE_WITH_SKIP_LOCKED));
+       return List.of(OperatonAdditionalKey
+           .ofBoolean(ACQUIRE_WITH_SKIP_LOCKED)
+           .replacesStarterKey("job-executor-acquire-with-skip-locked")
+           .replacesExtensionKey("generic-config.job-executor-acquire-with-skip-locked"));
      }
 
      @Override
@@ -218,8 +221,17 @@ is how the Operaton adapter would add `job-executor.acquire-with-skip-locked`:
    A check beyond the type goes into `validate`. Its problems join the one message which ends the
    start because of the engine settings.
 
+   `replacesStarterKey` and `replacesExtensionKey` name the old keys which the new key replaces: a
+   key of the engine's Spring Boot starter and a key of its Quarkus extension. Write them without
+   their prefix, so below `<name>.bpm.` and below `quarkus.<name>.`. Where an application still has
+   an old key, the start ends with "Write 'vanillabp.adapters.<id>.job-executor.acquire-with-skip-locked'
+   instead.", the same hint the keys of the adapter get. Without them the hint says that nothing
+   reads the old key. See decision 75 in [`DECISIONS.md`](./DECISIONS.md).
+
 2. The registration, `core/src/main/resources/META-INF/services/io.vanillabp.operaton.engine.OperatonAdditionalKeys`,
-   with one line: `io.vanillabp.operaton.engine.OperatonSkipLockedKeys`.
+   with one line: `io.vanillabp.operaton.engine.OperatonSkipLockedKeys`. It belongs in `core`, so
+   both platforms find it. The synced tests of `core` allow it: they look only for their own test
+   class.
 
 3. The description for the IDE, `core/src/main/resources/META-INF/spring-configuration-metadata.json`.
    It describes the key under the adapter id which is also the adapter type, with its type, a
@@ -252,6 +264,8 @@ exactly the declared names alone, and a key next to them ends the start there as
 A fork cannot declare:
 
 - a key the adapter reads itself, such as `job-executor.lock-time`. The start ends and says so.
+- an old key which another key replaces already, or which the adapter has a hint for, such as the
+  starter key `history-level`. The start ends and names both.
 - a value which is not a `Boolean`, an `Integer`, a `Long` or a `String`. A list needs a new type
   here first.
 

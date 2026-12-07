@@ -112,7 +112,8 @@ public class Camunda7EngineProducer {
     // warns about it. So it ends the start, with what to write instead
     if (!camunda7AdapterIds.isEmpty()) {
       Camunda7EngineExtensionKeys
-          .endTheStartOnKeysOfTheEngineExtension(camunda7AdapterIds, ConfigProvider.getConfig().getPropertyNames());
+          .endTheStartOnKeysOfTheEngineExtension(camunda7AdapterIds, ConfigProvider.getConfig().getPropertyNames(),
+              Camunda7QuarkusAdditionalKeys.replacedExtensionKeys());
       // the overlay maps the emergency exit. So a value in application.yaml would be taken
       // over by the mapping and still change nothing
       io.vanillabp.camunda7.wiring.SuspendedProcessDefinitions

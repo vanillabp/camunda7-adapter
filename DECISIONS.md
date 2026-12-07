@@ -3056,6 +3056,9 @@ keys runs on Quarkus.
 - A setting which the plugin watch of decision 61 should guard. CIB seven adds its hardening
   settings to that watch. The interface would need a method which names such settings.
 
+**Addendum:** decision 75 lets a declared key name the old keys it replaces, so their hint names
+the fork's key. It also lets a fork register its class in `core` without a synced test failing.
+
 #### Where it is referred to
 
 - `core/src/main/java/io/vanillabp/camunda7/engine/Camunda7AdditionalKeys.java` (type javadoc)
@@ -3205,4 +3208,82 @@ extensions only.
   `Camunda7KeysBelowAnotherAdapterTypeEndTheStartTest`,
   `Camunda7EmergencyExitAsSystemPropertyTest` and
   `Camunda7EmergencyExitAsConfigurationEndsTheStartTest`.
+
+### 75. A fork's key names the keys it replaces, and their hint names the fork's key
+
+Decided on 2026-12-06, in the story "Let a fork key name the keys it replaces". The shape is the
+story's default answer. The maintainer has not reviewed it yet.
+
+This is an addendum to decision 72. Everything of decision 72 holds.
+
+#### What was wrong
+
+A key of version 1 ends the start, and so does a key of the engine's own Quarkus extension. The
+hint says what to write instead. For a key of the adapter it names the new key. Operaton's
+`job-executor.acquire-with-skip-locked` is a key of the fork, added through
+`Camunda7AdditionalKeys`. The old keys it replaces got the general hint all the same:
+`operaton.bpm.job-executor-acquire-with-skip-locked` got "Nothing in VanillaBP 2 reads this key", and
+`quarkus.operaton.generic-config.job-executor-acquire-with-skip-locked` got "Version 2 has no key for
+this yet". The hints are static lists in `Camunda7VersionOneKeys` and `Camunda7EngineExtensionKeys`.
+Both files are synced, so a fork could not add a hint without a merge conflict.
+
+There was a second problem. `Camunda7AdditionalSettingsTest` asserted that the class path of `core`
+names no implementation at all. A fork which registers its key in `core`, as decision 72 says, made
+that synced test fail. Operaton put its line in `META-INF/services` into `spring-boot` and
+`quarkus/runtime` instead.
+
+#### The decision
+
+A `Camunda7AdditionalKey` names the old keys it replaces, with `replacesStarterKey` and
+`replacesExtensionKey`:
+
+```java
+Camunda7AdditionalKey
+    .ofBoolean("job-executor.acquire-with-skip-locked")
+    .replacesStarterKey("job-executor-acquire-with-skip-locked")
+    .replacesExtensionKey("generic-config.job-executor-acquire-with-skip-locked")
+```
+
+An old key is written without its prefix: below `<name>.bpm.` for the Spring Boot starter, and below
+`quarkus.<name>.` for the Quarkus extension. A key written with its prefix is refused at once. The
+prefix is the adapter's business. On Spring Boot a replaced key is checked below every prefix the
+adapter checks: `camunda.bpm.` of version 1, and the prefix of the engine's own starter where it has
+another one, like `operaton.bpm.`. So a fork writes no prefix, and the sync recipes need no new rule.
+
+`Camunda7AdditionalSettings.replacedStarterKeysOf` and `replacedExtensionKeysOf` hand the old keys
+to the platforms. `Camunda7VersionOneKeys` (Spring Boot) and `Camunda7EngineExtensionKeys`
+(Quarkus) add one rule per old key to their own rules. The hint is the one of the adapter's keys:
+"Write 'vanillabp.adapters.<id>.<key>' instead." A rule of the adapter which covers a group, such as
+`generic-config`, still covers the other keys of that group, because the more specific rule wins.
+The core stays free of Spring Boot and Quarkus.
+
+Three mistakes of a fork end the start:
+
+- two keys replace the same old key. The old keys are compared without their dashes, because both
+  platforms bind `acquire-by-priority` and `acquireByPriority` as one key. The message names both
+  keys and both classes. `Camunda7AdditionalSettings` checks it, wherever it loads the
+  implementations.
+- a key replaces an old key which the adapter has a hint for already. Two hints for one key would
+  compete. The platform check refuses it, because only the platform knows its rules.
+- an old key is written with its prefix, or not in lower case with dashes.
+
+A hint names only the new key. An old key of the adapter whose value counted milliseconds also says
+how to write the value as an ISO-8601 duration. A key of a fork has no such addition. The fork knows
+the unit, the adapter does not.
+
+The last assertion of `Camunda7AdditionalSettingsTest.implementationsAreFoundThroughTheClassLoader`
+now checks only the test's own implementation: the folder of the test names it, and the class
+loader of `core` does not. A fork's own implementation may be on that class path.
+
+#### Where it is referred to
+
+- `Camunda7AdditionalKey` (type javadoc), `Camunda7AdditionalSettings`
+- `Camunda7VersionOneKeys` and `Camunda7AdapterBeanRegistrar` (Spring Boot)
+- `Camunda7EngineExtensionKeys`, `Camunda7EngineProducer` and `Camunda7QuarkusAdditionalKeys`
+  (Quarkus)
+- `CONTRIBUTING.md`, section "Forks"
+- the tests `Camunda7AdditionalSettingsTest` (core), `Camunda7VersionOneKeysTest` and
+  `Camunda7AdditionalKeysTest` (Spring Boot), and on Quarkus
+  `Camunda7EngineExtensionKeysEdgeCasesTest`, `Camunda7ReplacedEngineExtensionKeysTest` and
+  `Camunda7KeysReplacingTheSameKeyTest`
 
