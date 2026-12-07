@@ -227,10 +227,13 @@ public class EmptyAdapterSectionTest {
         .run(context -> {
 
           Assertions.assertNull(context.getStartupFailure(), "context should start");
-          // the platform's advisors keep the keys of empty sections and look for keys nothing
-          // reads; the adapter needs none of its own
+          // the platform's advisors keep the keys of empty sections, refuse times not written as
+          // ISO-8601 durations and look for keys nothing reads; the adapter needs none of its own
           Assertions.assertEquals(
-              Set.of("vanillaBpEmptySectionsKeepTheirKeys", "vanillaBpUnreadKeysCheck"),
+              Set.of(
+                  "vanillaBpEmptySectionsKeepTheirKeys",
+                  "vanillaBpTimesWrittenAsIsoDurations",
+                  "vanillaBpUnreadKeysCheck"),
               context
                   .getBeansOfType(ConfigurationPropertiesBindHandlerAdvisor.class)
                   .keySet());
