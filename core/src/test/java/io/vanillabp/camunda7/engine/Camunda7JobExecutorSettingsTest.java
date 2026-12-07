@@ -307,12 +307,22 @@ public class Camunda7JobExecutorSettingsTest {
         properties -> properties.setLockTime("300000"),
         "'"
             + KEY
-            + "lock-time' is 300000, a number without a unit. Spring Boot would read it as milliseconds and "
-            + "Quarkus as seconds, so VanillaBP reads neither. Write an ISO-8601 duration: 'PT5M' if you "
-            + "meant 300000 milliseconds.");
+            + "lock-time' is 300000, a number without a unit. Spring Boot reads such a number as milliseconds "
+            + "and Quarkus as seconds, so VanillaBP reads neither. Write an ISO-8601 duration: 'PT5M' if you "
+            + "meant 300000 milliseconds, or 'PT83H20M' if you meant 300000 seconds.");
     assertProblem(properties -> properties.setBackoffTime("0"), "'"
         + KEY
-        + "backoff-time' is 0, a number without a unit.");
+        + "backoff-time' is 0, a number without a unit. Write it as an ISO-8601 duration: 'PT0S'.");
+    assertProblem(properties -> properties.setWaitTime("0"), "'"
+        + KEY
+        + "wait-time' is 0, a number without a unit. Write an ISO-8601 duration of one millisecond or longer, "
+        + "such as 'PT5S'.");
+    assertProblem(properties -> properties.setMaxBackoff("-5"), "'"
+        + KEY
+        + "max-backoff' is -5, a negative number without a unit. Write an ISO-8601 duration of 'PT0S' or more.");
+    assertProblem(properties -> properties.setLockTime("99999999999999999999"), "'"
+        + KEY
+        + "lock-time' is 99999999999999999999, a number without a unit and longer than the engine can count.");
 
   }
 

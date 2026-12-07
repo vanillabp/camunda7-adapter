@@ -75,6 +75,70 @@ public final class Camunda7JobExecutorSettings {
       final Camunda7JobExecutorProperties properties,
       final Camunda7AdditionalSettings additionalSettings) {
 
+    explain(adapterId, problemsOf(adapterId, properties), additionalSettings.problems());
+
+  }
+
+  /**
+   * Checks every key of the engine which the start can check before the engine exists: the key
+   * <code>history-time-to-live</code>, every key of the job executor and every additional key of
+   * a fork. All wrong values are named in one message, so one restart is enough to fix them. It
+   * runs before the platform builds the thread pool.
+   *
+   * @param adapterId The adapter id whose engine is being built
+   * @param properties The adapter id's engine settings
+   * @param additionalSettings The values of the additional keys of the adapter id, see
+   *          {@link Camunda7AdditionalKeys}
+   * @throws Camunda7StartupExplanation Naming each wrong value and what to write instead
+   */
+  public static void validate(
+      final String adapterId,
+      final Camunda7EngineProperties properties,
+      final Camunda7AdditionalSettings additionalSettings) {
+
+    final var otherProblems = new ArrayList<String>();
+    Camunda7HistoryTimeToLive
+        .whatIsWrongWith(adapterId, properties.getHistoryTimeToLive())
+        .ifPresent(otherProblems::add);
+    otherProblems.addAll(additionalSettings.problems());
+    explain(adapterId, problemsOf(adapterId, properties.getJobExecutor()), otherProblems);
+
+  }
+
+  /**
+   * Ends the start if there is anything to explain.
+   *
+   * @param problems The wrong values of the job executor
+   * @param otherProblems The wrong values of keys outside the job executor
+   */
+  private static void explain(
+      final String adapterId,
+      final List<String> problems,
+      final List<String> otherProblems) {
+
+    if (problems.isEmpty() && otherProblems.isEmpty()) {
+      return;
+    }
+    if (otherProblems.isEmpty()) {
+      throw new Camunda7StartupExplanation(
+          "Camunda 7 adapter '%s' could not start its engine, because of its job executor settings:\n  - %s\n"
+              .formatted(adapterId, String.join("\n  - ",
+                  problems)), "Change each of these values. The wiki page Configuration lists every key of the job executor with its default.", null);
+    }
+    // a key outside the job executor is wrong as well, so the headline does not say where
+    final var all = new ArrayList<String>(problems);
+    all.addAll(otherProblems);
+    throw new Camunda7StartupExplanation(
+        "Camunda 7 adapter '%s' could not start its engine, because of these settings:\n  - %s\n"
+            .formatted(adapterId, String.join("\n  - ",
+                all)), "Change each of these values. The wiki page Configuration lists every key with its default.", null);
+
+  }
+
+  private static List<String> problemsOf(
+      final String adapterId,
+      final Camunda7JobExecutorProperties properties) {
+
     final var problems = new ArrayList<String>();
     final var keys = new Keys(adapterId);
 
@@ -152,22 +216,7 @@ public final class Camunda7JobExecutorSettings {
                       keys.of("acquire-by-priority")));
     }
 
-    final var additionalProblems = additionalSettings.problems();
-    if (problems.isEmpty() && additionalProblems.isEmpty()) {
-      return;
-    }
-    if (additionalProblems.isEmpty()) {
-      throw new Camunda7StartupExplanation(
-          "Camunda 7 adapter '%s' could not start its engine, because of its job executor settings:\n  - %s\n"
-              .formatted(adapterId, String.join("\n  - ",
-                  problems)), "Change each of these values. The wiki page Configuration lists every key of the job executor with its default.", null);
-    }
-    // an additional key may stand outside the job executor, so the headline does not say where
-    problems.addAll(additionalProblems);
-    throw new Camunda7StartupExplanation(
-        "Camunda 7 adapter '%s' could not start its engine, because of these settings:\n  - %s\n"
-            .formatted(adapterId, String.join("\n  - ",
-                problems)), "Change each of these values. The wiki page Configuration lists every key with its default.", null);
+    return problems;
 
   }
 
@@ -285,11 +334,7 @@ public final class Camunda7JobExecutorSettings {
       return Optional.empty();
     }
     if (BARE_NUMBER.matcher(value).matches()) {
-      // the keys of version 1 counted milliseconds, so that is the likely meaning
-      problems
-          .add(
-              "'%s' is %s, a number without a unit. Spring Boot would read it as milliseconds and Quarkus as seconds, so VanillaBP reads neither. Write an ISO-8601 duration: '%s' if you meant %s milliseconds."
-                  .formatted(key, value, isoOf(Long.parseLong(value), ChronoUnit.MILLIS), value));
+      problems.add(aNumberWithoutAUnit(key, value, min, max));
       return Optional.empty();
     }
     final var simpleForm = SIMPLE_FORM.matcher(value);
@@ -338,6 +383,42 @@ public final class Camunda7JobExecutorSettings {
       return Optional.empty();
     }
     return Optional.of(millis);
+
+  }
+
+  /**
+   * The message for a number without a unit. It shows the ISO form of both readings, because
+   * nobody can tell which one was meant. The keys of version 1 counted milliseconds, so that
+   * reading comes first. The platform words its keys the same way, see decision 76 in the
+   * repository's DECISIONS.md.
+   */
+  private static String aNumberWithoutAUnit(
+      final String key,
+      final String value,
+      final long min,
+      final long max) {
+
+    final long amount;
+    try {
+      amount = Long.parseLong(value);
+    } catch (NumberFormatException e) {
+      return "'%s' is %s, a number without a unit and longer than the engine can count. Write an ISO-8601 duration of at most '%s'."
+          .formatted(key, value, Duration.ofMillis(max));
+    }
+    final var lowest = min == 0
+        ? "'PT0S' or more"
+        : "one millisecond or longer, such as 'PT5S'";
+    if (amount < 0) {
+      return "'%s' is %s, a negative number without a unit. Write an ISO-8601 duration of %s."
+          .formatted(key, value, lowest);
+    }
+    if (amount == 0) {
+      return min == 0
+          ? "'%s' is %s, a number without a unit. Write it as an ISO-8601 duration: 'PT0S'.".formatted(key, value)
+          : "'%s' is %s, a number without a unit. Write an ISO-8601 duration of %s.".formatted(key, value, lowest);
+    }
+    return "'%s' is %s, a number without a unit. Spring Boot reads such a number as milliseconds and Quarkus as seconds, so VanillaBP reads neither. Write an ISO-8601 duration: '%s' if you meant %s milliseconds, or '%s' if you meant %s seconds."
+        .formatted(key, value, isoOf(amount, ChronoUnit.MILLIS), value, isoOf(amount, ChronoUnit.SECONDS), value);
 
   }
 

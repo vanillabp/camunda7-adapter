@@ -101,7 +101,8 @@ final class Camunda7EngineExtensionKeys {
               "generic-config.database-schema-update", "Write 'vanillabp.adapters.%1$s.database-schema-update' "
                   + "instead."),
           new Rule(
-              "generic-config.history-time-to-live", "Write 'vanillabp.adapters.%1$s.history-time-to-live' instead."),
+              "generic-config.history-time-to-live", "Write 'vanillabp.adapters.%1$s.history-time-to-live' instead. "
+                  + "It takes an ISO-8601 duration of whole days: write 'P30D' for 30 days."),
           new Rule(
               "generic-config.history", "Write 'vanillabp.adapters.%1$s.history-level' instead."),
           new Rule(

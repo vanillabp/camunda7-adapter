@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_JavaTimeInSpin" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="JavaTimeInSpin" isExecutable="true">
+    <bpmn:startEvent id="JT_Start">
+      <bpmn:outgoing>JT_f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="JT_f1" sourceRef="JT_Start" targetRef="JT_Arrive" />
+    <bpmn:serviceTask id="JT_Arrive" camunda:expression="${scheduleArrives}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="dueDate">${schedule.dueDate}</camunda:inputParameter>
+          <camunda:inputParameter name="receivedAt">${schedule.receivedAt}</camunda:inputParameter>
+          <camunda:inputParameter name="promisedAt">${schedule.promisedAt}</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>JT_f1</bpmn:incoming>
+      <bpmn:outgoing>JT_f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="JT_f2" sourceRef="JT_Arrive" targetRef="JT_Park" />
+    <bpmn:intermediateCatchEvent id="JT_Park">
+      <bpmn:incoming>JT_f2</bpmn:incoming>
+      <bpmn:outgoing>JT_f3</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT1H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="JT_f3" sourceRef="JT_Park" targetRef="JT_End" />
+    <bpmn:endEvent id="JT_End">
+      <bpmn:incoming>JT_f3</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+</bpmn:definitions>

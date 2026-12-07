@@ -349,8 +349,9 @@ public interface VanillaBpCamunda7Properties {
 
     /**
      * The default history time to live for the whole engine. Camunda 7.24 rejects
-     * deployments of processes without one. The default is <code>P180D</code>. A process
-     * may override it through <code>camunda:historyTimeToLive</code>.
+     * deployments of processes without one. It takes an ISO-8601 duration of whole days, and
+     * the default is <code>P180D</code>. A process may override it through
+     * <code>camunda:historyTimeToLive</code>.
      *
      * @return The configured duration, empty for the default
      */
