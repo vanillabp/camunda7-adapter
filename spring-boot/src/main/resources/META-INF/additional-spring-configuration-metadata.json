@@ -9,7 +9,7 @@
     {
       "name": "vanillabp.adapters.camunda7.history-time-to-live",
       "type": "java.lang.String",
-      "description": "The default history time to live of the engine, as an ISO 8601 period.",
+      "description": "The default history time to live of the engine, as an ISO-8601 duration of whole days such as P180D. A number without a unit ends the start.",
       "defaultValue": "P180D"
     },
     {

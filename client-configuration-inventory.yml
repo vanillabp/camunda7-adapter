@@ -71,7 +71,7 @@ settings:
       - names: [databaseSchemaUpdate]
         key: vanillabp.adapters.<id>.database-schema-update
       - names: [historyTimeToLive]
-        key: vanillabp.adapters.<id>.history-time-to-live
+        key: vanillabp.adapters.<id>.history-time-to-live (an ISO-8601 duration of whole days, 'P30D' where the engine reads 30)
       - names: [history, historyLevel]
         key: vanillabp.adapters.<id>.history-level
       - names: [idGenerator]

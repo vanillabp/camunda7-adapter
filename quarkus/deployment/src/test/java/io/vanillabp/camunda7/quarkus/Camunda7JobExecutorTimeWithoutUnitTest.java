@@ -42,9 +42,9 @@ public class Camunda7JobExecutorTimeWithoutUnitTest {
         Assertions.assertTrue(
             message.contains("'"
                 + KEY
-                + "lock-time' is 300000, a number without a unit. Spring Boot would read it as milliseconds "
+                + "lock-time' is 300000, a number without a unit. Spring Boot reads such a number as milliseconds "
                 + "and Quarkus as seconds, so VanillaBP reads neither. Write an ISO-8601 duration: 'PT5M' if "
-                + "you meant 300000 milliseconds."),
+                + "you meant 300000 milliseconds, or 'PT83H20M' if you meant 300000 seconds."),
             () -> "expected the guiding startup failure but got:\n"
                 + message);
         Assertions.assertTrue(

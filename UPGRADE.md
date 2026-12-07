@@ -159,9 +159,13 @@ becomes `vanillabp.adapters.<id>.history-level`, and `camunda.bpm.database.schem
 `vanillabp.adapters.<id>.job-executor.max-pool-size`. The times are ISO-8601 durations now,
 like every other duration of VanillaBP: `lock-time-in-millis: 300000` becomes
 `job-executor.lock-time: PT5M`. A number without a unit ends the boot, because Spring Boot would
-read it as milliseconds and Quarkus as seconds. The message shows the ISO form of the number. For a setting which has no key in version 2, such as
-`camunda.bpm.generic-properties.*`, the message points to a `ProcessEnginePlugin` bean of your
-application. The `camunda.bpm.eventing.*` keys have no
+read it as milliseconds and Quarkus as seconds. The message shows the ISO form of the number for
+both readings. `camunda.bpm.generic-properties.properties.history-time-to-live` becomes
+`vanillabp.adapters.<id>.history-time-to-live`, and its value is an ISO-8601 duration of whole days
+now: `30` becomes `P30D`. The engine would still read `30` as days, but a number without a unit ends
+the boot, and so do hours and minutes. For a setting which has no key in version 2, such as the
+other `camunda.bpm.generic-properties.*`, the message points to a `ProcessEnginePlugin` bean of
+your application. The `camunda.bpm.eventing.*` keys have no
 successor on purpose: use `@WorkflowTask`, `@TaskEvent` and `@WorkflowEnded` instead. With the
 module `camunda7-adapter-spring-boot-webapps`, `camunda.bpm.webapp.*` and `camunda.bpm.enabled`
 are read and may stay. With Camunda's starter `camunda-bpm-spring-boot-starter-external-task-client`,

@@ -96,7 +96,8 @@ vanillabp:
       # create-drop); default: true
       database-schema-update: true
       # engine-wide default history time-to-live (Camunda 7.24 rejects deployments
-      # of processes without one); default: P180D; a process may override it via
+      # of processes without one); an ISO-8601 duration of whole days; a number
+      # without a unit ends the start; default: P180D; a process may override it via
       # camunda:historyTimeToLive
       history-time-to-live: P180D
       # how much history the engine writes: none, activity, audit, full, auto or a
@@ -268,8 +269,8 @@ size, and on Quarkus the engine's `DefaultJobExecutor` builds its own.
 The times `lock-time`, `wait-time`, `max-wait`, `backoff-time` and `max-backoff` are ISO-8601
 durations such as `PT5M`, as every other duration of VanillaBP. The adapter reads them as text and
 parses them itself. Spring Boot would read a number without a unit as milliseconds and Quarkus as
-seconds, so such a number ends the start, and the message shows the ISO form it probably meant
-(`PT5M` for `300000`). Spring Boot's simple form, such as `5s`, ends the start as well, with its
+seconds, so such a number ends the start, and the message shows both ISO forms (`PT5M` if
+`300000` meant milliseconds, `PT83H20M` if it meant seconds). Spring Boot's simple form, such as `5s`, ends the start as well, with its
 ISO form, so the docs show one form only. A duration which does not fit the engine's type of
 milliseconds ends the start too.
 
@@ -409,7 +410,11 @@ the application's Spring Boot 4.1 / Spring Framework 7 is used. On purpose, the
   managed thread pool, active only while workflow processing is started, and
 - applies a default history time-to-live (`history-time-to-live`, default `P180D`).
   Camunda 7.24 rejects deployments of processes without one. A process may still
-  override it with `camunda:historyTimeToLive`,
+  override it with `camunda:historyTimeToLive`. The key takes an ISO-8601 duration of whole
+  days. The engine would read a number without a unit as days, but such a number ends the
+  start, and the message shows what to write (`P30D` for `30`). Hours, minutes or a negative
+  value end the start as well. Whole days written in hours, such as `PT48H`, reach the engine
+  as `P2D`,
 - writes history at the level `full` (`history-level`) and makes its ids with the
   `StrongUuidGenerator` (`id-generator: uuid`), as Camunda's Spring Boot starter did in version 1.
   `id-generator: db` leaves the generator unset, so the engine builds its own `DbIdGenerator`
@@ -889,12 +894,12 @@ vanillabp:
       # OPTIONAL: how long a correlated message waits for the workflow to reach the
       # event which waits for it. Not set, or zero, refuses a correlation nothing
       # waits for, as in version 1.
-      message-time-to-live: 10m
+      message-time-to-live: PT10M
       workflows:
         LoanApproval:
           messages:
             ContractSigned:
-              message-time-to-live: 1h
+              message-time-to-live: PT1H
 ```
 
 Not set, or zero, keeps the refusal in phase one. That is what version 1 did. A value above zero

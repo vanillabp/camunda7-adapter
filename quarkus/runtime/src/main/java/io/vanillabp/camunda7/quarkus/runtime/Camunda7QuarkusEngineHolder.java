@@ -190,13 +190,13 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
     // application deployed before, so workflows on older versions keep running. See
     // decision 59 in the repository's DECISIONS.md
     configuration.setJobExecutorDeploymentAware(true);
-    // the keys of the job executor are checked before anything is built from them
+    // the keys of the job executor and 'history-time-to-live' are checked before anything is
+    // built from them
     final var jobExecutorSettings = properties.getJobExecutor();
     // the keys a fork adds in files of its own are checked in the same pass, so their problems
     // join the same message. See decision 72 in the repository's DECISIONS.md
     final var additionalSettings = Camunda7QuarkusAdditionalKeys.read(adapterId);
-    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.validate(adapterId, jobExecutorSettings,
-        additionalSettings);
+    io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings.validate(adapterId, properties, additionalSettings);
     io.vanillabp.camunda7.engine.Camunda7JobExecutorSettings
         .connectionPoolWarning(adapterId, jobExecutorSettings, maxConnectionsOf(dataSource))
         .ifPresent(log::warn);
@@ -233,8 +233,12 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
     configuration.setClassLoader(Thread.currentThread().getContextClassLoader());
     // Camunda 7.24 rejects deployments of processes without a history-time-to-live.
     // A default for the whole engine means that BPMN models need not declare it one by
-    // one. A process may still override it through camunda:historyTimeToLive.
-    configuration.setHistoryTimeToLive(properties.getHistoryTimeToLive());
+    // one. A process may still override it through camunda:historyTimeToLive. The key was
+    // checked with the job executor's keys above. The engine reads only whole days written as
+    // P<n>D, so a value such as PT48H reaches it as P2D
+    configuration
+        .setHistoryTimeToLive(io.vanillabp.camunda7.engine.Camunda7HistoryTimeToLive
+            .forTheEngine(properties.getHistoryTimeToLive()));
     // nested values shared by a workflow aggregate become object variables. The
     // application chooses the format they are stored in. It is configured once at the
     // adapter and applied to the engine here, so nobody has to touch the engine

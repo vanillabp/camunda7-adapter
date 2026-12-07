@@ -176,6 +176,15 @@ final class Camunda7VersionOneKeys {
   private static final String ADDITIONAL_KEY = "Write 'vanillabp.adapters.%%1$s.%s' instead.";
 
   /**
+   * The successor of the engine's history time to live. The starter handed the value to the
+   * engine, which read a number without a unit as days. The new key takes an ISO-8601 duration,
+   * so the hint shows the new form of such a number. <code>%1$s</code> stays for the adapter id.
+   * See decision 76 in the repository's DECISIONS.md.
+   */
+  private static final String HISTORY_TIME_TO_LIVE_KEY = "Write 'vanillabp.adapters.%1$s.history-time-to-live' "
+      + "instead. Its value is an ISO-8601 duration of whole days now: write 'P30D' for 30 days.";
+
+  /**
    * Added to the hint of a key whose value counted milliseconds. The new key takes an ISO-8601
    * duration, so the hint shows the old number next to its new form. Filled in with the
    * duration and the number of milliseconds.
@@ -267,6 +276,8 @@ final class Camunda7VersionOneKeys {
               "job-execution.backoff-decrease-threshold", JOB_EXECUTOR_KEY.formatted("backoff-decrease-threshold")),
           new Rule(
               "job-executor-acquire-by-priority", JOB_EXECUTOR_KEY.formatted("acquire-by-priority")),
+          new Rule(
+              "generic-properties.properties.history-time-to-live", HISTORY_TIME_TO_LIVE_KEY),
           new Rule(
               "generic-properties", NO_KEY_YET),
           new Rule(

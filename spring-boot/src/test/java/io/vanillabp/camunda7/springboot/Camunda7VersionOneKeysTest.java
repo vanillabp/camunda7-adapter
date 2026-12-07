@@ -207,6 +207,7 @@ public class Camunda7VersionOneKeysTest {
         "camunda.bpm.job-execution.deployment-aware",
         "camunda.bpm.id-generator",
         "camunda.bpm.generic-properties.properties.enable-exceptions-after-unhandled-bpmn-error",
+        "camunda.bpm.generic-properties.properties.historyTimeToLive",
         "camunda.bpm.authorization.enabled",
         "camunda.bpm.default-number-of-retries",
         "camunda.bpm.eventing.task",
@@ -234,6 +235,10 @@ public class Camunda7VersionOneKeysTest {
         message.contains("'camunda.bpm.generic-properties.properties.enable-exceptions-after-unhandled-bpmn-error': "
             + noKeyYet),
         message);
+    // the one generic property which has a key of its own, in the spelling of the engine's setter
+    Assertions.assertTrue(message.contains("'camunda.bpm.generic-properties.properties.historyTimeToLive': Write "
+        + "'vanillabp.adapters.c7.history-time-to-live' instead. Its value is an ISO-8601 duration of whole days "
+        + "now: write 'P30D' for 30 days."), message);
     Assertions.assertTrue(message.contains("'camunda.bpm.authorization.enabled': "
         + noKeyYet), message);
     Assertions.assertTrue(message.contains("'camunda.bpm.default-number-of-retries': "
