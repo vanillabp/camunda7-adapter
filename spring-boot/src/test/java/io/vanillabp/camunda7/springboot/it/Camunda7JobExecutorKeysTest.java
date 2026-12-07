@@ -222,9 +222,9 @@ public class Camunda7JobExecutorKeysTest {
           Assertions.assertTrue(
               message.contains("'"
                   + KEY
-                  + "lock-time' is 300000, a number without a unit. Spring Boot would read it as milliseconds "
+                  + "lock-time' is 300000, a number without a unit. Spring Boot reads such a number as milliseconds "
                   + "and Quarkus as seconds, so VanillaBP reads neither. Write an ISO-8601 duration: 'PT5M' if "
-                  + "you meant 300000 milliseconds."),
+                  + "you meant 300000 milliseconds, or 'PT83H20M' if you meant 300000 seconds."),
               message);
           // Spring Boot's own simple form is not taken either, so the docs show one form only
           Assertions.assertTrue(

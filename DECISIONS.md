@@ -3287,3 +3287,64 @@ loader of `core` does not. A fork's own implementation may be on that class path
   `Camunda7EngineExtensionKeysEdgeCasesTest`, `Camunda7ReplacedEngineExtensionKeysTest` and
   `Camunda7KeysReplacingTheSameKeyTest`
 
+### 76. `history-time-to-live` takes an ISO-8601 duration of whole days only
+
+Decided on 2026-12-07, in the story "Accept only ISO-8601 durations for keys which hold a time". The
+maintainer set the rule: a value of the old form ends the start, and the message says exactly what
+to write instead. The details are the story's default answers. The maintainer has not reviewed them
+yet.
+
+This is an addendum to decision 71. Everything of decision 71 holds.
+
+#### What was wrong
+
+Decision 71 says that `history-time-to-live` is an ISO-8601 duration like every other duration of
+VanillaBP. The adapter did not check that. It handed the text to the engine as it was. The engine
+reads a number without a unit as days, and of the ISO-8601 forms it reads only `P<n>D`. So `30`
+worked and meant 30 days, while `PT48H` or `p30d` ended the start with an error of the engine which
+named no key. The same `30` means milliseconds or seconds in every other key which holds a time.
+
+The times of the platform were not checked either. The platform now takes an ISO-8601 duration
+only, for every key which holds a time, and it names both readings of a number without a unit.
+
+#### The decision
+
+The adapter checks `history-time-to-live` at the start, on Spring Boot and on Quarkus, together with
+the keys of the job executor. A wrong value joins the same message, so one restart fixes all of
+them. The value is read with `Duration.parse` and must be a whole number of days, zero or more, and
+at most what the engine counts in an `int`. Zero is allowed, because the engine takes it and
+version 1 passed it on: the history cleanup then removes the history of an ended process at its
+next run. The engine gets the days as `P<n>D`, so `PT48H` reaches it as `P2D`.
+
+Every other value ends the start, and the message names the key and what to write:
+
+- a number without a unit: "Write 'P30D'" for `30`. The engine would read it as days, but one
+  form for every key which holds a time is worth more than the old meaning of a bare number;
+- the short form of Spring Boot and Quarkus, such as `30d`: its ISO form;
+- hours, minutes or seconds: the whole days on both sides, such as 'P1D' or 'P2D' for `PT36H`;
+- weeks, which `Duration.parse` does not read: the days, such as 'P14D' for `P2W`;
+- months and years: they have no fixed number of days, so the message asks for the days;
+- a negative or empty value, and one which is no ISO-8601 duration at all.
+
+The default stays `P180D`.
+
+The keys of version 1 and of the engine's Quarkus extension still end the start.
+`camunda.bpm.generic-properties.properties.history-time-to-live` used to get the general hint
+about a `ProcessEnginePlugin`. It now names the new key, as
+`quarkus.camunda.generic-config.history-time-to-live` did already, and both hints say that the value
+is a duration of whole days, such as 'P30D' for 30 days.
+
+The message for a number without a unit in a key of the job executor now names both readings, as
+the platform does: "'PT5M' if you meant 300000 milliseconds, or 'PT83H20M' if you meant 300000
+seconds". Zero and a negative number get their own sentence, because their two readings are the
+same. Which values end the start does not change.
+
+#### Where it is referred to
+
+- `Camunda7HistoryTimeToLive` (type javadoc), `Camunda7JobExecutorSettings` (the message for a
+  number without a unit)
+- `Camunda7VersionOneKeys` (Spring Boot)
+- the tests `Camunda7HistoryTimeToLiveTest` (core and Spring Boot),
+  `Camunda7HistoryTimeToLiveWithoutUnitTest` and `Camunda7HistoryTimeToLivePartOfADayTest`
+  (Quarkus)
+

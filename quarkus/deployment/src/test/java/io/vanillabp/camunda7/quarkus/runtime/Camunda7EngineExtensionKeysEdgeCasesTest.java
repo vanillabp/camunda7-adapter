@@ -46,7 +46,9 @@ public class Camunda7EngineExtensionKeysEdgeCasesTest {
             + ".history-time-to-live", "quarkus.camunda.something-else"), Map.of()));
     assertTrue(failure
         .getMessage()
-        .contains("Write 'vanillabp.adapters.<id>.history-time-to-live' instead."), failure::getMessage);
+        .contains("Write 'vanillabp.adapters.<id>.history-time-to-live' instead. It takes an ISO-8601 duration "
+            + "of whole days: write 'P30D' for 30 days."),
+        failure::getMessage);
     assertTrue(failure
         .getMessage()
         .contains("'quarkus.camunda.something-else': Nothing in VanillaBP reads this key. Remove it."),
