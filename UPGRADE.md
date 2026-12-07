@@ -225,15 +225,65 @@ vanillabp:
 
 `application/json` comes from the SPIN JSON dataformat, `application/xstream` from
 [camunda-xstream](https://github.com/RasPelikan/camunda-xstream). The application has to bring the
-dependency which provides it. The Spring Boot starter of version 1 also registered the Jackson
-modules JSR310, Jdk8 and ParameterNames for SPIN. The plain plugin does not, and the values
-VanillaBP writes do not need them: a `LocalDate` or another `java.time` value is shared as its ISO
-text, so SPIN never has to write one. VanillaBP passes the value set for the adapter to the engine's
+dependency which provides it. VanillaBP passes the value set for the adapter to the engine's
 `defaultSerializationFormat` and to every variable it writes. A workflow module or a single
 workflow may set its own value
 (`vanillabp.workflow-modules.<module>.adapters.<id>.serialization-format`,
 `vanillabp.workflow-modules.<module>.workflows.<workflow>.adapters.<id>.serialization-format`).
 There is no task level, and a value set there ends the start.
+
+The Spring Boot starter of version 1 also registered the Jackson modules JSR310, Jdk8 and
+ParameterNames for SPIN. The plain plugin does not. The values VanillaBP writes do not need them: a
+`LocalDate` or another `java.time` value is shared as its ISO text, so SPIN never has to write one.
+Your own code may need them, though. That is code which stores a `java.time` or `Optional` object
+as a JSON variable, in a delegate or through the `RuntimeService`, or which reads such a variable
+that version 1 wrote. Without the modules, Jackson refuses the value with "Java 8 date/time type
+`java.time.LocalDate` not supported by default". Register the modules with SPIN yourself. Add the
+dependencies `com.fasterxml.jackson.datatype:jackson-datatype-jsr310` and
+`com.fasterxml.jackson.datatype:jackson-datatype-jdk8`, and a configurator:
+
+```java
+public class JavaTimeForSpin implements DataFormatConfigurator<JacksonJsonDataFormat> {
+
+  @Override
+  public Class<JacksonJsonDataFormat> getDataFormatClass() {
+    return JacksonJsonDataFormat.class;
+  }
+
+  @Override
+  public void configure(JacksonJsonDataFormat dataFormat) {
+    dataFormat
+        .getObjectMapper()
+        .registerModule(new JavaTimeModule())
+        .registerModule(new Jdk8Module());
+  }
+
+}
+```
+
+Name it in the file `META-INF/services/org.camunda.spin.spi.DataFormatConfigurator`, one class
+name per line, for example `com.example.JavaTimeForSpin`. On Spring Boot, the plain plugin reads that
+file. The modules keep their defaults, as in version 1, so a date is written as `[2027,3,4]`. That
+is the form a database of version 1 holds.
+
+On Quarkus, the plain plugin does not find the file in tests and in dev mode. It reads the file
+with the class loader which loaded SPIN, and that one does not see your application there. So
+configure a small subclass as the `plugin-class` instead of `SpinProcessEnginePlugin`:
+
+```java
+public class SpinWithTheApplicationsClassLoader extends SpinProcessEnginePlugin {
+
+  @Override
+  public void preInit(ProcessEngineConfigurationImpl configuration) {
+    DataFormats.loadDataFormats(
+        getClass().getClassLoader(),
+        Map.of(XXE_PROPERTY, isEnableXxeProcessing(), SP_PROPERTY, isEnableSecureXmlProcessing()));
+  }
+
+}
+```
+
+It does what the plain plugin does, but SPIN reads the file with your application's class loader.
 
 If you configure nothing, the engine's own default applies. Without a dataformat that is Java
 serialization. Cockpit then shows a base64 blob instead of the data, so nobody who operates the

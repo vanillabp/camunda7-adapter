@@ -86,6 +86,19 @@
       <artifactId>camunda-spin-dataformat-json-jackson</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- what UPGRADE.md tells an application to register for SPIN when its own code
+         stores java.time or Optional objects as JSON variables. Only the test which
+         proves that route registers them. -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.datatype</groupId>
+      <artifactId>jackson-datatype-jsr310</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.datatype</groupId>
+      <artifactId>jackson-datatype-jdk8</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
