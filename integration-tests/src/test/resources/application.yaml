@@ -92,6 +92,10 @@ vanillabp:
           allow-full-sync-with-bpms: true
           declared-aggregate-values:
             - '*'
+        JavaTimeInSpin:
+          allow-full-sync-with-bpms: true
+          declared-aggregate-values:
+            - '*'
         LossyFormat:
           allow-full-sync-with-bpms: true
           declared-aggregate-values:

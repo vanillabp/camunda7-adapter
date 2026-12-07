@@ -225,7 +225,10 @@ vanillabp:
 
 `application/json` comes from the SPIN JSON dataformat, `application/xstream` from
 [camunda-xstream](https://github.com/RasPelikan/camunda-xstream). The application has to bring the
-dependency which provides it. VanillaBP passes the value set for the adapter to the engine's
+dependency which provides it. The Spring Boot starter of version 1 also registered the Jackson
+modules JSR310, Jdk8 and ParameterNames for SPIN. The plain plugin does not, and the values
+VanillaBP writes do not need them: a `LocalDate` or another `java.time` value is shared as its ISO
+text, so SPIN never has to write one. VanillaBP passes the value set for the adapter to the engine's
 `defaultSerializationFormat` and to every variable it writes. A workflow module or a single
 workflow may set its own value
 (`vanillabp.workflow-modules.<module>.adapters.<id>.serialization-format`,
