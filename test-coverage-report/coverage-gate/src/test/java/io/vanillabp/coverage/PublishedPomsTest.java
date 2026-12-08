@@ -27,6 +27,11 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
  * never as the build the child went out with. So the day that parent stops defining the
  * property, the consumer gets only the name.
  * <p>
+ * A third check reads how the build is put together. Each module gets the BOM of its own
+ * platform through its parents, and no module gets both. Where a module gets both, the
+ * first import wins for every library the two have in common, and the module builds with
+ * versions the other platform chose.
+ * <p>
  * What the check knows sits in {@link PublishedPoms} of the platform's module
  * 'test-utils'. Every repository of VanillaBP can make this mistake, and they all make it
  * in the same way. So the rule lives in one place, and each repository calls it. A copy
@@ -73,6 +78,16 @@ public class PublishedPomsTest {
     PublishedPoms
         .ofTheRepositoryUnderTest(PublishedPoms.THE_SOURCE_POM)
         .handAnApplicationNoPropertyInsteadOfAValue();
+
+  }
+
+  @Test
+  @DisplayName("no module of this repository gets the BOMs of both platforms")
+  public void noModuleGetsTheBomsOfBothPlatforms() {
+
+    PublishedPoms
+        .ofTheRepositoryUnderTest(PublishedPoms.THE_SOURCE_POM)
+        .onlyOnePlatformBomPerModule();
 
   }
 
