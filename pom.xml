@@ -18,7 +18,7 @@
 
   <groupId>io.vanillabp</groupId>
   <artifactId>camunda7-adapter-parent</artifactId>
-  <version>2.0.1-SNAPSHOT</version>
+  <version>2.0.2-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>VanillaBP Camunda 7 adapter</name>
   <description>VanillaBP Version 2 adapter for Camunda 7 (embedded engine).</description>
@@ -84,7 +84,7 @@
          the report -->
     <coverage.rule>90</coverage.rule>
     <spi-for-java.version>2.0.0</spi-for-java.version>
-    <adapter-platform.version>2.0.1-SNAPSHOT</adapter-platform.version>
+    <adapter-platform.version>2.0.1</adapter-platform.version>
     <camunda.version>7.24.0</camunda.version>
     <lombok.version>1.18.48</lombok.version>
     <!-- the engine's StrongUuidGenerator needs it, and camunda-engine declares it 'provided'.
