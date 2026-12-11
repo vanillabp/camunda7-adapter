@@ -13,7 +13,8 @@ name: Nightly against the platform snapshot
 # A red night does not stay in the list of runs. nightly-platform-snapshot-issue.yaml opens
 # an issue for it, the way the Camunda 8 adapter reports a release line which broke.
 "on":
-  # so somebody who merged a fix can measure it now instead of waiting for the night
+  # so somebody who merged a fix can measure it now instead of waiting for the night, and so
+  # somebody can test a hotfix branch before its release, which runs no tests itself
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,7 +37,8 @@ env:
 concurrency:
   # a dispatch while the night's run is still going must not build the same thing twice,
   # and the run already going is the one to keep: it is the one the issue workflow waits for
-  group: nightly-platform-snapshot
+  # A run of another branch has its own group, so it cannot take the place of the night.
+  group: nightly-platform-snapshot-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   nightly:
@@ -65,7 +67,7 @@ jobs:
             maven-${{ hashFiles('**/pom.xml') }}-
             maven-
       # the cache above can hold old snapshots of our own, so they go and Maven fetches the newest
-      - uses: ./.github/actions/forget-cached-snapshots
+      - uses: vanillabp/maven-release-parent/.github/actions/forget-cached-snapshots@main
       # The step which names the snapshot reads what is newer than this marker, so it names
       # only what Maven fetched tonight.
       - name: Mark the moment the build starts
@@ -179,7 +181,7 @@ jobs:
       # cache holds third-party artifacts and our releases.
       - name: Keep our own snapshots out of the Maven cache
         if: github.ref == 'refs/heads/main'
-        uses: ./.github/actions/forget-cached-snapshots
+        uses: vanillabp/maven-release-parent/.github/actions/forget-cached-snapshots@main
       # The key comes from the restore step: the build can write POMs under target, and
       # hashFiles would then give a different key here.
       - uses: actions/cache/save@v6

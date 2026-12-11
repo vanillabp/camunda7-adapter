@@ -2190,11 +2190,15 @@ or this repository did.
 Every push to `main` publishes a snapshot to the snapshot repository of Maven Central,
 `https://central.sonatype.com/repository/maven-snapshots/`, with the profile `central-portal` of
 `io.vanillabp:release-parent`. Reading it needs no login. A release is started by hand: the workflow
-*Release* (`.github/workflows/release.yaml`) takes the version, for example `2.0.0`. Without a train
-it uploads to Maven Central itself. With a train it keeps the bundle, and `release-train.yaml` in
+*Release 🚀* (`.github/workflows/release.yaml`) takes the version, for example `2.0.0`. It runs no
+tests: it refuses a commit which has not passed all of them before. That commit can be on a hotfix
+branch. Start the workflow *Nightly against the platform snapshot* on that branch first, which tests
+and publishes nothing. Without a train the release uploads to Maven Central itself. With a train it
+keeps the bundle, and `release-train.yaml` in
 [`maven-release-parent`](https://github.com/vanillabp/maven-release-parent) uploads the bundles of
 all repositories of the train as one deployment. Either way it leaves a tag and a draft GitHub
-Release behind, and opens the pull request which carries the next development version into `main`.
+Release behind, and opens the pull request which carries the next development version into the
+branch the release was started on.
 
 Version 2 is published as `io.vanillabp`. Version 1 was published as
 `org.camunda.community.vanillabp` by the Camunda Community Hub, and it stays there. It is maintained
