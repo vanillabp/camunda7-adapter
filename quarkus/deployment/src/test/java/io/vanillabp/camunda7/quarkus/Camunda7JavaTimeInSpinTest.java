@@ -115,8 +115,9 @@ public class Camunda7JavaTimeInSpinTest {
   }
 
   /**
-   * Waits until the handler ran and the workflow waits at its timer. The instance is created
-   * after the commit, so asking for it right away would find nothing.
+   * Waits until the workflow waits at its timer. The query sees it there only after the engine
+   * committed the task. Right after the handler ran, the engine still rewrites the shared values,
+   * and a test which reads them at that moment can get a variable without a value.
    */
   private ProcessInstance parkedWorkflowOf(
       final Long aggregateId) throws InterruptedException {
@@ -128,14 +129,15 @@ public class Camunda7JavaTimeInSpinTest {
           .processDefinitionKey("JavaTimeInSpin")
           .processInstanceBusinessKey(String.valueOf(aggregateId))
           .tenantIdIn(MODULE_ID)
+          .activityIdIn("JT_Park")
           .singleResult();
-      if ((workflow != null) && (JavaTimeWorkflowService.ARRIVED.get() != null)) {
+      if (workflow != null) {
         return workflow;
       }
       Assertions
           .assertTrue(
               System.currentTimeMillis() < deadline,
-              "the handler of 'JT_Arrive' was not entered within %dms".formatted(TIMEOUT_MS));
+              "the workflow did not reach its timer 'JT_Park' within %dms".formatted(TIMEOUT_MS));
       Thread.sleep(100);
     }
 
