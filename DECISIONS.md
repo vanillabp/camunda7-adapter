@@ -2101,7 +2101,8 @@ rulesets need green checks.
   variable `RELEASE_VERSIONS_SH`, not from `main`. It is a commit and not a tag: no tag of
   `maven-release-parent` holds the script yet, and a tag like `2.0.1` would be the tag the next
   release of the parent writes itself. When a release of the parent holds the script, its tag may
-  replace the commit.
+  replace the commit. *Changed on 2026-12-11:* the workflows download the script from `main`, so a
+  fix of it reaches every repository at once.
 
 **Where it is referred to.** `.github/workflows/release.yaml` (camunda7-adapter, cibseven-adapter,
 operaton-adapter, hazelcast-shared-election-cache, adapter-platform-integration, the cockpit
