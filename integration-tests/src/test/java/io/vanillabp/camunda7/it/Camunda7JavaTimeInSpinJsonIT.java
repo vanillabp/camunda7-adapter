@@ -68,6 +68,9 @@ public class Camunda7JavaTimeInSpinJsonIT {
           .start(aggregate)
           .getId();
     });
+    // Right after the handler ran, the engine still rewrites the shared values, and a test which
+    // reads them at that moment can get a variable without a value. At the timer the engine
+    // committed the task.
     workflow = AwaitPhaseTwo
         .untilAvailable(
             () -> runtimeService
@@ -75,8 +78,9 @@ public class Camunda7JavaTimeInSpinJsonIT {
                 .processDefinitionKey("JavaTimeInSpin")
                 .processInstanceBusinessKey(String.valueOf(aggregateId))
                 .tenantIdIn(MODULE_ID)
+                .activityIdIn("JT_Park")
                 .singleResult(),
-            "the workflow 'JavaTimeInSpin' of aggregate %s has to reach the engine".formatted(aggregateId));
+            "the workflow 'JavaTimeInSpin' of aggregate %s has to reach its timer 'JT_Park'".formatted(aggregateId));
 
   }
 
@@ -84,10 +88,6 @@ public class Camunda7JavaTimeInSpinJsonIT {
   @DisplayName("A nested LocalDate, Instant and OffsetDateTime reach the handler as the values written")
   void theNestedPointsInTimeReachTheHandler() {
 
-    AwaitPhaseTwo
-        .until(
-            () -> JavaTimeWorkflowService.ARRIVED.get() != null,
-            "the handler of 'JT_Arrive' has to be entered");
     final var arrived = JavaTimeWorkflowService.ARRIVED.get();
     final var written = JavaTimeSchedule.SAMPLE;
     assertEquals(written.getDueDate(), arrived.getDueDate());
