@@ -85,10 +85,22 @@
     <coverage.rule>90</coverage.rule>
     <spi-for-java.version>2.0.0</spi-for-java.version>
     <adapter-platform.version>2.0.1</adapter-platform.version>
+    <!-- The engine this adapter is built and tested with. Neither the Spring Boot BOM nor the
+         Quarkus BOM manages it, so its version stands here, where the modules of both
+         platforms see it. It can go only if a platform BOM starts to manage the engine. -->
     <camunda.version>7.24.0</camunda.version>
+    <!-- A pin of our own, although Spring Boot manages Lombok: the Quarkus BOM does not, and
+         this root POM imports no platform BOM. The compiler's annotationProcessorPaths below
+         need a version in every module, the shared core and the Quarkus modules included, so
+         the version has to stand here. Keep it at the version Spring Boot manages. It can go
+         once the Quarkus BOM manages Lombok as well, and the compiler takes the version from
+         each module's dependencyManagement (annotationProcessorPathsUseDepMgmt). -->
     <lombok.version>1.18.48</lombok.version>
-    <!-- the engine's StrongUuidGenerator needs it, and camunda-engine declares it 'provided'.
-         The version is the one camunda-engine is built against, so it moves only with the engine -->
+    <!-- The engine's StrongUuidGenerator needs it, and the engine declares it 'provided'. No
+         platform BOM manages it. The version is the one the engine is built against, so it
+         moves only with the engine. The forks of this adapter set their own value of this
+         property in the root POM when they sync, so it stays here. It can go once the engine
+         brings it at compile scope. -->
     <java-uuid-generator.version>4.3.0</java-uuid-generator.version>
   </properties>
 
