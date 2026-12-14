@@ -45,6 +45,10 @@
 
   <properties>
     <quarkus.version>3.40.2</quarkus.version>
+    <!-- this parent POM stays off Maven Central, see 'central.publishing.excluded' in the
+         root POM. Its modules inherit the name, which is not theirs, so they are still
+         published -->
+    <central.publishing.excluded>camunda7-adapter-quarkus-parent</central.publishing.excluded>
   </properties>
 
   <dependencyManagement>
