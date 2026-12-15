@@ -57,3 +57,6 @@ build/
 .vscode/
 
 .DS_Store
+
+### written by flatten-maven-plugin, see the root POM ###
+.flattened-pom.xml

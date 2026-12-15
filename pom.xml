@@ -61,12 +61,22 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <!-- A module which is not published sets this to true in its own properties. The
-         snapshots and the release go out through central-publishing-maven-plugin of the
-         profile 'central-portal', which does not read it, so such a module also names itself
-         in 'central.publishing.excluded', see the plugin below. -->
+    <!-- A module which is not published sets this to true in its own properties. It keeps
+         the module out of GitHub Packages, see the profile 'publish-snapshots' below. -->
     <maven.deploy.skip>false</maven.deploy.skip>
-    <central.publishing.excluded>none</central.publishing.excluded>
+    <!-- The snapshots and the release go out through central-publishing-maven-plugin, which
+         does not read 'maven.deploy.skip'. It leaves out the module whose artifactId this
+         property holds, see the plugin below. A module which is not published sets it to
+         '${project.artifactId}' in its own properties.
+         Each parent POM writes its own artifactId here, this one included, so the parent POMs
+         stay off Maven Central. Nothing needs them there: each published POM is flattened and
+         names no parent, see flatten-maven-plugin below. Every file on Central comes with a
+         signature and two checksums, and Sonatype limits how many files the namespace may
+         publish in a month. A module inherits the name of its parent, which is not its own
+         name, so the module is still published. The name is written out because a parent
+         cannot pass '${project.artifactId}' on: each module would resolve it to its own name
+         and leave itself out. -->
+    <central.publishing.excluded>camunda7-adapter-parent</central.publishing.excluded>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <maven.compiler.release>21</maven.compiler.release>
     <version.java>21</version.java>
@@ -84,7 +94,7 @@
          the report -->
     <coverage.rule>90</coverage.rule>
     <spi-for-java.version>2.0.0</spi-for-java.version>
-    <adapter-platform.version>2.0.1</adapter-platform.version>
+    <adapter-platform.version>2.0.2-SNAPSHOT</adapter-platform.version>
     <!-- The engine this adapter is built and tested with. Neither the Spring Boot BOM nor the
          Quarkus BOM manages it, so its version stands here, where the modules of both
          platforms see it. It can go only if a platform BOM starts to manage the engine. -->
@@ -208,8 +218,9 @@
           <!-- The profile 'central-portal' of the parent brings this plugin, and it bundles
                every module of the reactor, because it does not read 'maven.deploy.skip'. A
                version on Central cannot be taken back, so the module set has to be right
-               before the first release. A module which is not published sets
-               'central.publishing.excluded' to its own artifactId. -->
+               before the first release. The plugin compares this list with the artifactId of
+               the module it runs in, so each module decides for itself. See the property
+               'central.publishing.excluded' above. -->
           <groupId>org.sonatype.central</groupId>
           <artifactId>central-publishing-maven-plugin</artifactId>
           <configuration>
@@ -330,6 +341,48 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-javadoc-plugin</artifactId>
+      </plugin>
+      <!-- The POM an application reads is written here, and it stands on its own. The mode
+           'oss' writes every version into it, drops the parent and with it our
+           dependencyManagement. It keeps what Maven Central asks for: name, description,
+           license, developers and scm. Because no published POM names a parent, the parent
+           POMs of this repository stay off Maven Central, see the property
+           'central.publishing.excluded' above.
+           The modules keep their parents in the source. Only the file which is installed and
+           published changes. PublishedPomsTest in the module coverage-gate reads that file. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>flatten-maven-plugin</artifactId>
+        <version>1.10.1</version>
+        <configuration>
+          <updatePomFile>true</updatePomFile>
+          <flattenMode>oss</flattenMode>
+          <!-- Flatten 1.10.0 moved .flattened-pom.xml to target/. The published-POM test reads
+               it from the module directory, so it stays there. -->
+          <outputDirectory>${project.basedir}</outputDirectory>
+          <pomElements>
+            <!-- Where we upload to is nothing a user of the artifact can act on. The profile
+                 'publish-snapshots' below names GitHub Packages, and that address must not
+                 reach the published POM. -->
+            <distributionManagement>remove</distributionManagement>
+          </pomElements>
+        </configuration>
+        <executions>
+          <execution>
+            <id>flatten</id>
+            <goals>
+              <goal>flatten</goal>
+            </goals>
+            <phase>process-resources</phase>
+          </execution>
+          <execution>
+            <id>flatten-clean</id>
+            <goals>
+              <goal>clean</goal>
+            </goals>
+            <phase>clean</phase>
+          </execution>
+        </executions>
       </plugin>
       <!-- no maven-source-plugin here: a snapshot carries no sources jar. Every file a
            snapshot uploads is one more request to Maven Central, and Central answers too many

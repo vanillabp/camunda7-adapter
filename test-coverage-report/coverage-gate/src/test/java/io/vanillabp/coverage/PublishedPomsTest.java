@@ -23,9 +23,9 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
  * <p>
  * Second, a version in such a file is a version, not the name of a property. Our build
  * resolves a name, because the POM which holds the value is in the reactor. A consumer
- * reads the published file. It resolves our parent as the newest build of the snapshot,
- * never as the build the child went out with. So the day that parent stops defining the
- * property, the consumer gets only the name.
+ * reads the published file. Where that file names a parent, the consumer resolves it as the
+ * newest build of the snapshot, never as the build the child went out with. So the day that
+ * parent stops defining the property, the consumer gets only the name.
  * <p>
  * A third check reads how the build is put together. Each module gets the BOM of its own
  * platform through its parents, and no module gets both. Where a module gets both, the
@@ -39,8 +39,10 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
  * years. This test is the caller. It names the file this repository publishes and the
  * tools of this build.
  * <p>
- * This repository publishes its POMs as they are. So an application reads the same file a
- * reviewer reads, and the check reads it too.
+ * This repository publishes the POMs which flatten-maven-plugin writes, so the check reads
+ * those files. They are what an application resolves: every version is written out, the
+ * scope from a {@code dependencyManagement} is copied into the declaration, and the parent is
+ * gone.
  * <p>
  * It is a gate in the module which already gates this repository as a whole. That module
  * is the last of the reactor, so it reads what every other module has published by then.
@@ -66,7 +68,7 @@ public class PublishedPomsTest {
   public void noPomHandsAnApplicationAToolOfTheBuild() {
 
     PublishedPoms
-        .ofTheRepositoryUnderTest(PublishedPoms.THE_SOURCE_POM)
+        .ofTheRepositoryUnderTest(PublishedPoms.THE_FLATTENED_POM)
         .handAnApplicationNoToolOfTheBuild(TOOLS_OF_THIS_BUILD);
 
   }
@@ -76,7 +78,7 @@ public class PublishedPomsTest {
   public void noPomOwesAConsumerAValue() {
 
     PublishedPoms
-        .ofTheRepositoryUnderTest(PublishedPoms.THE_SOURCE_POM)
+        .ofTheRepositoryUnderTest(PublishedPoms.THE_FLATTENED_POM)
         .handAnApplicationNoPropertyInsteadOfAValue();
 
   }
@@ -86,7 +88,7 @@ public class PublishedPomsTest {
   public void noModuleGetsTheBomsOfBothPlatforms() {
 
     PublishedPoms
-        .ofTheRepositoryUnderTest(PublishedPoms.THE_SOURCE_POM)
+        .ofTheRepositoryUnderTest(PublishedPoms.THE_FLATTENED_POM)
         .onlyOnePlatformBomPerModule();
 
   }
