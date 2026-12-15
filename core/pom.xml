@@ -39,10 +39,45 @@
   <dependencyManagement>
     <dependencies>
       <dependency>
-        <!-- Spring Boot manages 6.0.3, Quarkus 6.1.3 -->
+        <!-- Spring Boot manages 6.0.3, Quarkus 6.1.3. The three JUnit entries move together. -->
         <groupId>org.junit.jupiter</groupId>
         <artifactId>junit-jupiter</artifactId>
         <version>6.0.3</version>
+      </dependency>
+      <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-api</artifactId>
+        <version>6.0.3</version>
+      </dependency>
+      <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-params</artifactId>
+        <version>6.0.3</version>
+      </dependency>
+      <dependency>
+        <!-- The version the platform's adapter SPI brings along. This module imports no
+             platform BOM, so the version stands here. -->
+        <groupId>org.slf4j</groupId>
+        <artifactId>slf4j-api</artifactId>
+        <version>2.0.18</version>
+      </dependency>
+      <dependency>
+        <!-- the version test-utils brings along -->
+        <groupId>org.mockito</groupId>
+        <artifactId>mockito-core</artifactId>
+        <version>5.21.0</version>
+      </dependency>
+      <dependency>
+        <!-- the version test-utils brings along -->
+        <groupId>ch.qos.logback</groupId>
+        <artifactId>logback-classic</artifactId>
+        <version>1.5.38</version>
+      </dependency>
+      <dependency>
+        <!-- the version test-utils brings along -->
+        <groupId>ch.qos.logback</groupId>
+        <artifactId>logback-core</artifactId>
+        <version>1.5.38</version>
       </dependency>
       <dependency>
         <!-- Spring Boot manages 2.4.240, Quarkus 2.5.252 -->
@@ -64,12 +99,29 @@
       <artifactId>vanillabp-adapter-spi</artifactId>
     </dependency>
     <dependency>
+      <groupId>io.vanillabp</groupId>
+      <artifactId>vanillabp-integration-spi</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.vanillabp</groupId>
+      <artifactId>vanillabp-extension-spi</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.vanillabp</groupId>
+      <artifactId>spi-for-java</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.camunda.bpm</groupId>
       <artifactId>camunda-engine</artifactId>
     </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
     <!-- the adapter gives the engine the StrongUuidGenerator, as Camunda's Spring Boot starter
          did in version 1. camunda-engine declares the library 'provided', so it does not come
-         along with the engine -->
+         along with the engine. Our code names only the class of the engine, so
+         'dependency:analyze' calls this jar unused. -->
     <dependency>
       <groupId>com.fasterxml.uuid</groupId>
       <artifactId>java-uuid-generator</artifactId>
@@ -79,9 +131,37 @@
       <artifactId>lombok</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- brings the engine which runs the tests. The tests themselves use only the two
+         jars below it, so 'dependency:analyze' calls this one unused. -->
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-params</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- some tests read what the adapter logs, with a ListAppender of logback-core -->
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-core</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- the core's own name-clash-avoidance support, for the one check which needs the

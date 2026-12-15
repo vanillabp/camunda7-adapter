@@ -110,6 +110,37 @@ version, scope and exclusions into a dependency, but not the optional flag. So t
 says nothing at all about that dependency. Lombok reached the runtime classpath of
 every application that way, here and in the platform.
 
+## Declaring what a module uses
+
+A module declares every library its code uses, also one which another dependency brings along
+already. Otherwise the module breaks when the other dependency drops that library, although
+nobody touched the module. It breaks at `testCompile`, or in the javadoc gate, because javadoc
+reads the annotations of every class it resolves. An optional dependency is the worst case: it is
+on our own classpath and on nobody else's.
+
+`maven-dependency-plugin` finds both cases. It is not bound to the build, so run it by hand after
+a change to the dependencies:
+
+```bash
+mvn install -DskipTests dependency:analyze-only
+```
+
+It reports two lists, and they need different answers:
+
+- **Used undeclared dependencies.** Declare each one in the module which uses it, with the scope
+  it really needs. A library which only the tests use gets scope `test`, unless the main code
+  gets it at compile scope through another dependency. Then it stays at compile scope, because
+  a direct declaration with scope `test` takes it away from the main code. The jars of the engine
+  are an exception: they come with `camunda-engine` or a starter of the same release, at the same
+  version. The root `pom.xml` lists them, and the plugin leaves them out.
+- **Unused declared dependencies.** Read them, but do not simply follow them. The plugin reads
+  bytecode only. It calls a dependency unused when it is needed at runtime, by javadoc, or by an
+  annotation processor: a starter, a Quarkus extension, the engine of JUnit, a JDBC driver. Each
+  one we keep has a comment at its declaration which says why.
+
+Whoever removes a dependency runs the full build afterwards: it compiles the code and the tests,
+and it runs the javadoc gate. A compile alone does not show that javadoc misses a class.
+
 ## How we write
 
 Most people who read this repository read English as a second language, and so does the maintainer.

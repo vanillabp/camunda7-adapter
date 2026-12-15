@@ -127,6 +127,16 @@
         <version>${adapter-platform.version}</version>
       </dependency>
       <dependency>
+        <groupId>io.vanillabp</groupId>
+        <artifactId>vanillabp-integration-spi</artifactId>
+        <version>${adapter-platform.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.vanillabp</groupId>
+        <artifactId>vanillabp-extension-spi</artifactId>
+        <version>${adapter-platform.version}</version>
+      </dependency>
+      <dependency>
         <groupId>io.vanillabp.adapter</groupId>
         <artifactId>migration-adapter</artifactId>
         <version>${adapter-platform.version}</version>
@@ -227,6 +237,33 @@
             <excludeArtifacts>
               <excludeArtifact>${central.publishing.excluded}</excludeArtifact>
             </excludeArtifacts>
+          </configuration>
+        </plugin>
+        <plugin>
+          <!-- Not bound to any phase. Run 'mvn install dependency:analyze-only' by hand after
+               a change to the dependencies, and read CONTRIBUTING.md first. The plugin only
+               reads bytecode. So it calls a jar unused which is needed only at runtime, by
+               javadoc or by an annotation processor, and failing the build on it would fail on
+               every such jar. -->
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-dependency-plugin</artifactId>
+          <version>3.11.0</version>
+          <configuration>
+            <!-- The engine is one release of many jars. The jars below come with a jar of the
+                 same release which the module declares, at the same version, so they cannot
+                 leave on their own. Declaring them as well would write the version of the
+                 engine into more places, and the forks of this adapter would have to rename
+                 each of them. A module still declares 'camunda-engine' itself where it uses the
+                 engine. -->
+            <ignoredUsedUndeclaredDependencies>
+              <ignoredUsedUndeclaredDependency>org.camunda.bpm.model:*</ignoredUsedUndeclaredDependency>
+              <ignoredUsedUndeclaredDependency>org.camunda.bpm.juel:*</ignoredUsedUndeclaredDependency>
+              <ignoredUsedUndeclaredDependency>org.camunda.bpm.dmn:*</ignoredUsedUndeclaredDependency>
+              <ignoredUsedUndeclaredDependency>org.camunda.commons:*</ignoredUsedUndeclaredDependency>
+              <ignoredUsedUndeclaredDependency>org.camunda.spin:camunda-spin-core</ignoredUsedUndeclaredDependency>
+              <ignoredUsedUndeclaredDependency>org.camunda.bpm:camunda-external-task-client</ignoredUsedUndeclaredDependency>
+              <ignoredUsedUndeclaredDependency>org.camunda.bpm.springboot:camunda-bpm-spring-boot-starter</ignoredUsedUndeclaredDependency>
+            </ignoredUsedUndeclaredDependencies>
           </configuration>
         </plugin>
         <plugin>
