@@ -94,7 +94,7 @@
          the report -->
     <coverage.rule>90</coverage.rule>
     <spi-for-java.version>2.0.0</spi-for-java.version>
-    <adapter-platform.version>2.0.1</adapter-platform.version>
+    <adapter-platform.version>2.0.2-SNAPSHOT</adapter-platform.version>
     <!-- The engine this adapter is built and tested with. Neither the Spring Boot BOM nor the
          Quarkus BOM manages it, so its version stands here, where the modules of both
          platforms see it. It can go only if a platform BOM starts to manage the engine. -->
