@@ -107,53 +107,60 @@
       <artifactId>jackson-databind</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- Only the tests use these directly. They stay at compile scope, because the build
-         steps need them on their classpath as well: they get them through the runtime module
-         and the extensions above. Scope 'test' here would take them away from the build
-         steps. -->
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>spi-for-java</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>vanillabp-adapter-spi</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>vanillabp-integration-spi</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.quarkus.arc</groupId>
       <artifactId>arc</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.agroal</groupId>
       <artifactId>agroal-api</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.eclipse.microprofile.config</groupId>
       <artifactId>microprofile-config-api</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>jakarta.enterprise</groupId>
       <artifactId>jakarta.enterprise.cdi-api</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>jakarta.inject</groupId>
       <artifactId>jakarta.inject-api</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>jakarta.transaction</groupId>
       <artifactId>jakarta.transaction-api</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-bootstrap-app-model</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter-api</artifactId>
+      <scope>test</scope>
     </dependency>
     <!-- the engine needs a JSON dataformat before a nested value can travel in one, and
          what the format makes of a number is what the lossy-format check measures. Test

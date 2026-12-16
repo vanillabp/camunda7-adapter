@@ -128,9 +128,10 @@ mvn install -DskipTests dependency:analyze-only
 It reports two lists, and they need different answers:
 
 - **Used undeclared dependencies.** Declare each one in the module which uses it, with the scope
-  it really needs. A library which only the tests use gets scope `test`, unless the main code
-  gets it at compile scope through another dependency. Then it stays at compile scope, because
-  a direct declaration with scope `test` takes it away from the main code. The jars of the engine
+  it really needs. A library which only the tests use gets scope `test`. Try `test` first. It
+  stays at compile scope only if the main code then fails to compile, or fails the javadoc gate.
+  A direct declaration with scope `test` can take a library away from the main code, even when
+  another dependency brings it at compile scope. The jars of the engine
   are an exception: they come with `camunda-engine` or a starter of the same release, at the same
   version. The root `pom.xml` lists them, and the plugin leaves them out.
 - **Unused declared dependencies.** Read them, but do not simply follow them. The plugin reads

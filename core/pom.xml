@@ -39,7 +39,7 @@
   <dependencyManagement>
     <dependencies>
       <dependency>
-        <!-- Spring Boot manages 6.0.3, Quarkus 6.1.3. The three JUnit entries move together. -->
+        <!-- Spring Boot manages 6.0.3, Quarkus 6.1.3. All JUnit entries move together. -->
         <groupId>org.junit.jupiter</groupId>
         <artifactId>junit-jupiter</artifactId>
         <version>6.0.3</version>
@@ -55,26 +55,25 @@
         <version>6.0.3</version>
       </dependency>
       <dependency>
-        <!-- The version the platform's adapter SPI brings along. This module imports no
-             platform BOM, so the version stands here. -->
+        <!-- Spring Boot manages 2.0.20, Quarkus 2.0.18 -->
         <groupId>org.slf4j</groupId>
         <artifactId>slf4j-api</artifactId>
         <version>2.0.18</version>
       </dependency>
       <dependency>
-        <!-- the version test-utils brings along -->
+        <!-- Spring Boot manages 5.23.0, Quarkus 5.21.0 -->
         <groupId>org.mockito</groupId>
         <artifactId>mockito-core</artifactId>
         <version>5.21.0</version>
       </dependency>
       <dependency>
-        <!-- the version test-utils brings along -->
+        <!-- Spring Boot manages 1.5.38, Quarkus does not manage logback. The two logback
+             entries move together. -->
         <groupId>ch.qos.logback</groupId>
         <artifactId>logback-classic</artifactId>
         <version>1.5.38</version>
       </dependency>
       <dependency>
-        <!-- the version test-utils brings along -->
         <groupId>ch.qos.logback</groupId>
         <artifactId>logback-core</artifactId>
         <version>1.5.38</version>
