@@ -60,8 +60,8 @@ final class Camunda7SuspendedWorkflow {
 
   /**
    * Whether the failure, or one of its causes, is the engine refusing to touch a suspended
-   * entity. The type is matched by its simple name, so the same line serves the forks of the
-   * engine, whose packages differ.
+   * entity. The type is matched by its simple name, so the same line also serves the engines
+   * of the forks of Camunda 7, whose packages differ.
    *
    * @param failure What a command of the engine threw
    * @return Whether it was refused because of a suspension

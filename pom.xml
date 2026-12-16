@@ -108,9 +108,9 @@
     <lombok.version>1.18.48</lombok.version>
     <!-- The engine's StrongUuidGenerator needs it, and the engine declares it 'provided'. No
          platform BOM manages it. The version is the one the engine is built against, so it
-         moves only with the engine. The forks of this adapter set their own value of this
-         property in the root POM when they sync, so it stays here. It can go once the engine
-         brings it at compile scope. -->
+         moves only with the engine. The adapters for the forks of Camunda 7 set their own
+         value of this property in the root POM when they sync, so it stays here. It can go
+         once the engine brings it at compile scope. -->
     <java-uuid-generator.version>4.3.0</java-uuid-generator.version>
   </properties>
 
@@ -252,9 +252,9 @@
             <!-- The engine is one release of many jars. The jars below come with a jar of the
                  same release which the module declares, at the same version, so they cannot
                  leave on their own. Declaring them as well would write the version of the
-                 engine into more places, and the forks of this adapter would have to rename
-                 each of them. A module still declares 'camunda-engine' itself where it uses the
-                 engine. -->
+                 engine into more places, and the sync of every adapter for a fork of Camunda 7
+                 would have to rename each of them. A module still declares 'camunda-engine'
+                 itself where it uses the engine. -->
             <ignoredUsedUndeclaredDependencies>
               <ignoredUsedUndeclaredDependency>org.camunda.bpm.model:*</ignoredUsedUndeclaredDependency>
               <ignoredUsedUndeclaredDependency>org.camunda.bpm.juel:*</ignoredUsedUndeclaredDependency>

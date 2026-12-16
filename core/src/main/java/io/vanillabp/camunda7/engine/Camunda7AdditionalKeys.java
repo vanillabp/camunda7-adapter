@@ -7,8 +7,9 @@ import org.camunda.bpm.engine.impl.jobexecutor.JobExecutor;
 
 /**
  * Keys below <code>vanillabp.adapters.&lt;id&gt;.*</code> which come from outside this adapter,
- * written for the forks of Camunda 7. A fork such as the Operaton adapter takes the code of this
- * adapter by a sync, and every line it adds to a synced file comes back as a merge conflict. With
+ * written for the forks of Camunda 7. The adapter for such a fork, the Operaton adapter for
+ * instance, gets most of its code by a sync, and every line it adds to a synced file comes back
+ * as a merge conflict. With
  * this interface a fork puts a key of its own into a file of its own: one class which implements
  * it, and one line in <code>META-INF/services</code> which names that class.
  * <p>
