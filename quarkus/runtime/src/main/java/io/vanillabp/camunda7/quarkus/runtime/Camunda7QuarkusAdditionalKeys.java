@@ -20,10 +20,11 @@ import io.vanillabp.camunda7.engine.Camunda7KeysBelowOtherAdapters;
  * <p>
  * Quarkus ends the start for every key below <code>vanillabp</code> which no
  * {@code @ConfigMapping} covers. An additional key has no mapping, because its name is known only
- * at runtime, and the mapping of this adapter is synced into the forks unchanged. So this class
- * is also a {@link ConfigBuilder}, which the deployment module registers for the configuration of
- * static init and for the runtime configuration. It tells the configuration to leave exactly the declared names alone,
- * as <code>vanillabp.adapters.*.&lt;name&gt;</code>. A key next to them which nobody declares
+ * at runtime, and the sync copies the mapping unchanged into every adapter for a
+ * fork of Camunda 7. So this class is also a {@link ConfigBuilder}, which the deployment
+ * module registers for the configuration of static init and for the runtime configuration. It
+ * tells the configuration to leave exactly the declared names alone, as
+ * <code>vanillabp.adapters.*.&lt;name&gt;</code>. A key next to them which nobody declares
  * still ends the start. The engine producer then reads each declared key as text.
  * <p>
  * Without the builder a declared key ends the start, see

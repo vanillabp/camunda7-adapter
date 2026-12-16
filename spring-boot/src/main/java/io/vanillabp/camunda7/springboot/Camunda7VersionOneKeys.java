@@ -29,12 +29,12 @@ import java.util.regex.Pattern;
  * <p>
  * A key which a webapps module of VanillaBP sets as its default is not the application's
  * either. Such a module may set <code>camunda.bpm.enabled</code> to <code>false</code>, so
- * that Camunda's starter builds no engine of its own. An application which moves to a fork of
- * Camunda 7 has the webapps module of the old adapter next to the adapter of the fork. The
- * fork's copy of this check does not know that module. Without this rule it would end the start
- * on a key which nobody wrote. So the check does not read the property sources which such a
- * module adds, see {@link #isAddedByAWebappsModule}. The same key written by the application
- * still ends the start.
+ * that Camunda's starter builds no engine of its own. An application which moves to a
+ * fork of Camunda 7 has the webapps module of the old adapter next to the adapter of the
+ * fork. The fork's copy of this check does not know that module. Without this rule it would end
+ * the start on a key which nobody wrote. So the check does not read the property sources which
+ * such a module adds, see {@link #isAddedByAWebappsModule}. The same key written by the
+ * application still ends the start.
  * <p>
  * A fork of Camunda 7 may have renamed the keys of its own starter. Operaton's starter reads
  * <code>operaton.bpm.*</code>. Such keys are not read either, because no starter builds the
@@ -75,10 +75,10 @@ final class Camunda7VersionOneKeys {
 
   /**
    * The name in the keys of the Spring Boot starter of the engine this adapter embeds:
-   * <code>&lt;name&gt;.bpm.*</code>. For Camunda 7 it is the name of version 1. A fork of
-   * Camunda 7 whose starter reads keys of another name has its sync recipe write that name here,
-   * Operaton's recipe <code>operaton</code>. Its keys then end the start next to the keys of
-   * version 1. A fork which kept the name, like CIB seven, changes nothing here.
+   * <code>&lt;name&gt;.bpm.*</code>. For Camunda 7 it is the name of version 1. A
+   * fork of Camunda 7 whose starter reads keys of another name has its sync recipe write that
+   * name here, Operaton's recipe <code>operaton</code>. Its keys then end the start next to the
+   * keys of version 1. A fork which kept the name, like CIB seven, changes nothing here.
    */
   static final String ENGINE_STARTER_NAME = "camunda";
 

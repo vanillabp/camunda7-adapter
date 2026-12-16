@@ -1398,9 +1398,9 @@ public class Camunda7ProcessService<A> implements MigratableProcessService<A> {
    * <p>
    * The type is matched by name, not imported. Camunda ships its expression language
    * shaded into a package of its own implementation. That package already moved once,
-   * when the EL API went from <code>javax</code> to <code>jakarta</code>. And a fork of
-   * the engine shades it somewhere else again. Reading the last two segments of the name
-   * survives that. It costs nothing here, because the adapter only recognises the type.
+   * when the EL API went from <code>javax</code> to <code>jakarta</code>. And the engine of
+   * a fork of Camunda 7 may shade it somewhere else again. Reading the last two segments of
+   * the name survives that. It costs nothing here, because the adapter only recognises the type.
    * It never catches or constructs one.
    *
    * @param candidate One link of the cause chain
