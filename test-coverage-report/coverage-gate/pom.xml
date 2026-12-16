@@ -33,9 +33,14 @@
   <dependencyManagement>
     <dependencies>
       <dependency>
-        <!-- Spring Boot manages 6.0.3, Quarkus 6.1.3 -->
+        <!-- Spring Boot manages 6.0.3, Quarkus 6.1.3. All JUnit entries move together. -->
         <groupId>org.junit.jupiter</groupId>
         <artifactId>junit-jupiter</artifactId>
+        <version>6.0.3</version>
+      </dependency>
+      <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter-api</artifactId>
         <version>6.0.3</version>
       </dependency>
     </dependencies>
@@ -47,9 +52,16 @@
       <artifactId>test-utils</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- brings the engine which runs the tests. The tests themselves use only the API below,
+         so 'dependency:analyze' calls this one unused. -->
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
