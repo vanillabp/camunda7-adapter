@@ -28,7 +28,8 @@ Commands:
              --head-pom) or are given (--old, --new). Without --create-issues it only prints
              the issues it would open.
   self-test  runs the comparison of the 'self-test' block of the inventory and fails unless it
-             finds the settings that block names.
+             finds the settings that block names. Where the block has 'read-settings', it also
+             reads those surfaces in one version each and fails when a named setting is missing.
   list       prints the settings of one version, to write or extend the inventory.
 
 It needs Python 3.10 or newer, PyYAML, Maven Central, and for issues the GitHub CLI 'gh'.
@@ -342,8 +343,14 @@ def read_surface(surface: dict, version: str) -> dict[str, Setting]:
     """The settings one surface of the client has in one version, by name."""
     kind = surface["read"]
     artifacts = surface["artifacts"]
+    since = surface.get("since")
+    if since and version_key(version) < version_key(str(since)):
+        # the client has no such artifact before that version, so nothing can be set through it
+        return {}
     if kind == "spring-metadata":
         return read_spring_metadata(surface, version)
+    if kind == "configuration-properties":
+        return read_configuration_properties(surface, version)
     jars = [required_jar(artifact, version) for artifact in artifacts]
     classpath = ClassPath(jars)
     settings: dict[str, Setting] = {}
@@ -421,9 +428,55 @@ def read_spring_metadata(surface: dict, version: str) -> dict[str, Setting]:
     return settings
 
 
+def read_configuration_properties(surface: dict, version: str) -> dict[str, Setting]:
+    """The keys a Spring Boot '@ConfigurationProperties' class binds, for a jar without metadata.
+
+    Each public setter is a key below the surface's prefix, in kebab case. A setter whose type is
+    another class of the same jars is a nested group, and its own setters are the keys below it.
+    Spring also binds a map without a setter, into the map its getter returns, so such a getter
+    is a key as well.
+    """
+    classpath = ClassPath([required_jar(artifact, version) for artifact in surface["artifacts"]])
+    settings: dict[str, Setting] = {}
+
+    def walk(internal: str, prefix: str, seen: tuple[str, ...]) -> None:
+        for declaring in reversed(classpath.hierarchy(internal)):
+            for method in declaring.methods:
+                if not (method.access & ACC_PUBLIC and not method.access & (ACC_STATIC | ACC_BRIDGE | ACC_SYNTHETIC)
+                        and re.match(r"set[A-Z0-9_]", method.name) and parameter_count(method.descriptor) == 1):
+                    continue
+                name = prefix + re.sub(r"(?<!^)(?=[A-Z])", "-", method.name[3:]).lower()
+                nested = re.match(r"\(L([^;]+);\)", method.descriptor)
+                if nested and nested.group(1) not in seen and classpath.find(nested.group(1)) is not None:
+                    walk(nested.group(1), name + ".", seen + (nested.group(1),))
+                else:
+                    settings[name] = Setting(name, method.deprecated, declaring.name.replace("/", "."))
+            for method in declaring.methods:
+                if (method.access & ACC_PUBLIC and not method.access & (ACC_STATIC | ACC_BRIDGE | ACC_SYNTHETIC)
+                        and re.match(r"get[A-Z0-9_]", method.name) and method.descriptor == "()Ljava/util/Map;"):
+                    name = prefix + re.sub(r"(?<!^)(?=[A-Z])", "-", method.name[3:]).lower()
+                    settings.setdefault(name, Setting(name, method.deprecated, declaring.name.replace("/", ".")))
+
+    for class_name in surface["classes"]:
+        internal = class_name.replace(".", "/")
+        if classpath.find(internal) is None:
+            raise ToolError(
+                f"{class_name} is not in {', '.join(surface['artifacts'])} {version}. The client moved it,"
+                f" so client-configuration-inventory.yml has to name where it went.")
+        walk(internal, surface["prefix"], (internal,))
+    if not settings:
+        raise ToolError(f"Surface '{surface['id']}' has no settings in {version}, which cannot be right.")
+    return settings
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    """The numbers of a version, without a qualifier such as '-rc1', to tell older from newer."""
+    return tuple(int(number) for number in re.findall(r"\d+", version.split("-")[0]))
+
+
 def describe(surface: dict, setting: Setting, version: str) -> str | None:
     """What the client says about a setting: the starter's description or the Javadoc."""
-    if surface["read"] == "spring-metadata" or not setting.source:
+    if surface["read"] in ("spring-metadata", "configuration-properties") or not setting.source:
         return setting.description
     return javadoc_of(surface, setting, version) or setting.description
 
@@ -514,6 +567,8 @@ class Inventory:
                     problems.append(f"a surface has no '{key}': {surface}")
             if surface.get("read") != "spring-metadata" and not surface.get("classes"):
                 problems.append(f"surface '{surface.get('id')}' names no classes")
+            if surface.get("read") == "configuration-properties" and not surface.get("prefix"):
+                problems.append(f"surface '{surface.get('id')}' names no prefix to write its keys below")
         settings = data.get("settings") or {}
         for surface_id, by_status in settings.items():
             if surface_id not in surface_ids:
@@ -886,10 +941,16 @@ def report_coverage(report: Report, inventory: Inventory, versions: list[str]) -
         for surface_id, name in unanswered:
             report.add(f"- {surface_id}: `{name}`")
     if stale:
+        # A warning and not a failure: the build does not depend on this file, and an answer
+        # for a setting which is gone misleads a reader, but breaks nothing.
         report.add()
-        report.add("Answered, but the client no longer has them:")
+        report.add("**Warning:** answered, but the client no longer has them. Remove each one from the"
+                   " inventory, or name the surface it comes from now:")
         for surface_id, name in stale:
             report.add(f"- {surface_id}: `{name}`")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print("::warning::client-configuration-inventory.yml answers settings the client no longer has,"
+                  f" {len(stale)} in all. The job summary lists them.")
 
 
 def run_self_test(args: argparse.Namespace) -> int:
@@ -907,6 +968,20 @@ def run_self_test(args: argparse.Namespace) -> int:
             print(f"new in {new}: {change.surface['id']} {change.setting.name}")
     if missing:
         raise ToolError(f"Comparing {old} with {new} must find these new settings, and did not: {missing}")
+    # A comparison only sees what is new. A reader which misses a key in both versions passes it,
+    # and the key then shows up only as a warning about the inventory. So the keys of a surface
+    # are also counted against a list, in a version which does not change any more.
+    surfaces = {surface["id"]: surface for surface in inventory.surfaces}
+    for surface_id, expected in (test.get("read-settings") or {}).items():
+        if surface_id not in surfaces:
+            raise ToolError(f"The self test reads the surface '{surface_id}', but there is no such surface.")
+        version, names = str(expected["version"]), expected["names"]
+        read = read_surface(surfaces[surface_id], version).keys()
+        missed = [name for name in names if name not in read]
+        if missed:
+            raise ToolError(f"Reading '{surface_id}' of {version} must find {len(names)} settings,"
+                            f" and missed {len(missed)} of them: {missed}")
+        print(f"read in {version}: {surface_id}, {len(read)} settings, each of the {len(names)} expected")
     print(f"Self test passed: {old} → {new} finds every setting the inventory expects.")
     return 0
 
