@@ -192,9 +192,11 @@ public class Camunda7SleepingEngineIT {
 
     final var deadline = System.currentTimeMillis() + PATIENCE;
     for (;;) {
-      final var context = acquisition().getAcquisitionContext();
-      final var foundNothing = context.areAllEnginesIdle() && !context
-          .hasJobAcquisitionLockFailureOccurred() && (context.getAcquisitionException() == null);
+      // asked of the loop and not of its context. The acquisition thread changes the context
+      // while this thread would read it, and such a read can fail
+      final var foundNothing = acquisition()
+          .lastCycleIfItFoundNothing()
+          .isPresent();
       final var acquisitionThread = threadRunningTheAcquisition();
       if (foundNothing && isParked(acquisitionThread)) {
         return acquisitionThread;

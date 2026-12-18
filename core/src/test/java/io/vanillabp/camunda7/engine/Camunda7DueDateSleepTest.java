@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -384,8 +385,14 @@ public class Camunda7DueDateSleepTest {
    * Still, waiting for the parked thread is the cheaper question. It is about this loop, not
    * about who woke it.
    * <p>
-   * The engine which does not sleep has no thread to ask. There the cycle is all there is,
-   * and that is enough. That measurement only asserts that the engine keeps coming back.
+   * The test does not read the cycle's context to learn what the cycle found. The
+   * acquisition thread changes that context while the test thread would read it, and such a
+   * read once failed with a {@code ConcurrentModificationException}. The sleeping loop writes
+   * its answer down on its own thread, and the test reads that.
+   * <p>
+   * The engine which does not sleep has no such answer and no thread to ask. There a cycle
+   * which ran is all there is, and that is enough. That measurement only asserts that the
+   * engine keeps coming back.
    *
    * @return When the cycle which found nothing started
    */
@@ -394,19 +401,31 @@ public class Camunda7DueDateSleepTest {
     jobExecutor.start();
     final var deadline = System.currentTimeMillis() + PATIENCE;
     for (;;) {
-      final var context = ((SequentialJobAcquisitionRunnable) jobExecutor.getAcquireJobsRunnable())
-          .getAcquisitionContext();
-      final var foundNothing = context
-          .areAllEnginesIdle() && !context.hasJobAcquisitionLockFailureOccurred() && (context
-              .getAcquisitionException() == null) && (context.getAcquisitionTime() > 0);
-      if (foundNothing && theAcquisitionThreadIsParked()) {
-        return context.getAcquisitionTime();
+      final var cycleWhichFoundNothing = cycleWhichFoundNothing();
+      if (cycleWhichFoundNothing.isPresent() && theAcquisitionThreadIsParked()) {
+        return cycleWhichFoundNothing.getAsLong();
       }
       assertTrue(
           System.currentTimeMillis() < deadline,
           "the acquisition never ran a cycle which found nothing to do");
       Thread.sleep(20);
     }
+
+  }
+
+  /**
+   * When the last cycle started, if it found nothing to do. For the engine which does not
+   * sleep, when the last cycle started, if any cycle ran at all.
+   */
+  private OptionalLong cycleWhichFoundNothing() {
+
+    if (jobExecutor.getAcquireJobsRunnable() instanceof Camunda7SleepingAcquisition acquisition) {
+      return acquisition.lastCycleIfItFoundNothing();
+    }
+    final var lastCycleAt = lastCycleAt();
+    return lastCycleAt > 0
+        ? OptionalLong.of(lastCycleAt)
+        : OptionalLong.empty();
 
   }
 
