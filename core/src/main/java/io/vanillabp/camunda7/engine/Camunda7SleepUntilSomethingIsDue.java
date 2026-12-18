@@ -59,6 +59,12 @@ public class Camunda7SleepUntilSomethingIsDue extends BackoffJobAcquisitionStrat
   private long waitTime;
 
   /**
+   * Whether the cycle given to the last {@link #reconfigure(JobAcquisitionContext)} found
+   * nothing to do. Only the acquisition thread writes and reads it.
+   */
+  private boolean lastCycleFoundNothing;
+
+  /**
    * The strategy which answers how long the acquisition waits. It replaces the widening
    * interval the engine brings.
    *
@@ -88,7 +94,8 @@ public class Camunda7SleepUntilSomethingIsDue extends BackoffJobAcquisitionStrat
 
     super.reconfigure(context);
     waitTime = super.getWaitTime();
-    if (!foundNothing(context)) {
+    lastCycleFoundNothing = foundNothing(context);
+    if (!lastCycleFoundNothing) {
       return;
     }
 
@@ -127,6 +134,19 @@ public class Camunda7SleepUntilSomethingIsDue extends BackoffJobAcquisitionStrat
               Long.valueOf(waitTime),
               e);
     }
+
+  }
+
+  /**
+   * Whether the cycle given to the last {@link #reconfigure(JobAcquisitionContext)} found
+   * nothing to do, by the rule of the class comment. Ask it only on the acquisition thread,
+   * right after that call.
+   *
+   * @return Whether the due date decided the wait which follows that cycle
+   */
+  boolean lastCycleFoundNothing() {
+
+    return lastCycleFoundNothing;
 
   }
 

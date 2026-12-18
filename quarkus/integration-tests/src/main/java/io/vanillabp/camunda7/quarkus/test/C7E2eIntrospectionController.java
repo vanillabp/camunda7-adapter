@@ -184,9 +184,10 @@ public class C7E2eIntrospectionController {
    * cycle which runs later moves <code>lastCycleAt</code>. So a sleep which was interrupted
    * cannot look like a sleep which held.
    * <p>
-   * The engine's own rule has a fourth condition which this cannot see: the executing
-   * threads are full. That case makes the acquisition busy, not idle. So it shows up as
-   * <code>foundNothing</code> being false anyway.
+   * <code>foundNothing</code> is what the sleeping loop wrote down for its last cycle, by
+   * the rule its sleep uses. It is not read from the cycle's context. The acquisition thread
+   * changes that context at any moment, and a read from this thread can then fail with a
+   * {@code ConcurrentModificationException}.
    *
    * Whether that thread is parked is reported as well. The cycle which found nothing still
    * runs for a moment after it says so. The connection it gives back at its end would land
@@ -216,8 +217,9 @@ public class C7E2eIntrospectionController {
         .put(
             "foundNothing",
             Boolean
-                .valueOf(context.areAllEnginesIdle() && !context
-                    .hasJobAcquisitionLockFailureOccurred() && (context.getAcquisitionException() == null)));
+                .valueOf((runnable instanceof Camunda7SleepingAcquisition acquisition) && acquisition
+                    .lastCycleIfItFoundNothing()
+                    .isPresent()));
     reported.put("connectionsTaken", Long.valueOf(connectionsTaken.count()));
     reported
         .put(

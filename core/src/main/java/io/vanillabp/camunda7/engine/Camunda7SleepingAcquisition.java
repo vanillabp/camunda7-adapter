@@ -1,5 +1,6 @@
 package io.vanillabp.camunda7.engine;
 
+import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.camunda.bpm.engine.impl.jobexecutor.JobAcquisitionContext;
@@ -84,6 +85,13 @@ public class Camunda7SleepingAcquisition extends SequentialJobAcquisitionRunnabl
   private volatile Thread acquisitionThread;
 
   /**
+   * When the last cycle started, if it found nothing to do, and <code>0</code> if it found
+   * work or no cycle has run yet. The acquisition thread writes it once per cycle. Any thread
+   * may read it.
+   */
+  private volatile long lastCycleWhichFoundNothing;
+
+  /**
    * The acquisition loop this adapter runs instead of the engine's own. The wait it
    * computes is so long that a lost wake-up would be a job nobody runs.
    *
@@ -130,6 +138,51 @@ public class Camunda7SleepingAcquisition extends SequentialJobAcquisitionRunnabl
   protected JobAcquisitionStrategy initializeAcquisitionStrategy() {
 
     return new Camunda7SleepUntilSomethingIsDue(adapterId, jobExecutor);
+
+  }
+
+  /**
+   * Lets the engine decide the next wait, and then writes down whether the cycle found
+   * nothing. This runs on the acquisition thread, so it may read the cycle's context.
+   *
+   * @param context What the cycle which just ran reported
+   * @param strategy The strategy which decides the next wait
+   */
+  @Override
+  protected void configureNextAcquisitionCycle(
+      final JobAcquisitionContext context,
+      final JobAcquisitionStrategy strategy) {
+
+    super.configureNextAcquisitionCycle(context, strategy);
+    final var foundNothing = (strategy instanceof Camunda7SleepUntilSomethingIsDue sleeping) && sleeping
+        .lastCycleFoundNothing();
+    lastCycleWhichFoundNothing = foundNothing
+        ? context.getAcquisitionTime()
+        : 0;
+
+  }
+
+  /**
+   * When the last cycle started, if that cycle found nothing to do. Found nothing has the
+   * meaning of {@link Camunda7SleepUntilSomethingIsDue}: only for such a cycle does the due
+   * date decide the wait.
+   * <p>
+   * Any thread may ask this. The context of the cycle is no answer for another thread. The
+   * engine does not make it safe to read while the acquisition thread changes it, and a read
+   * at the wrong moment fails with a {@code ConcurrentModificationException}. So the
+   * acquisition thread writes the answer down here, once per cycle.
+   * <p>
+   * The cycle may still be running for a moment after this says so. Whoever needs the cycle
+   * to be over checks that its thread waits, too.
+   *
+   * @return When the last cycle started, or empty if it found work or no cycle has run yet
+   */
+  public OptionalLong lastCycleIfItFoundNothing() {
+
+    final var startedAt = lastCycleWhichFoundNothing;
+    return startedAt > 0
+        ? OptionalLong.of(startedAt)
+        : OptionalLong.empty();
 
   }
 
