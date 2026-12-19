@@ -149,7 +149,8 @@ public class Camunda7WorkflowTaskBehavior extends AbstractBpmnActivityBehavior {
 
   /**
    * The signal name which carries a cancellation ({@code ProcessService#cancelTask}).
-   * The signal data is the BPMN error code to propagate.
+   * The signal data is the BPMN error code as the application wrote it. This behavior scopes
+   * it, the same way as the code of a {@code TaskException}.
    */
   public static final String SIGNAL_CANCEL = "vanillabp:cancel";
 
@@ -166,7 +167,7 @@ public class Camunda7WorkflowTaskBehavior extends AbstractBpmnActivityBehavior {
       // path a thrown BpmnError is not translated by itself, so the error is propagated
       // explicitly
       org.camunda.bpm.engine.impl.bpmn.helper.BpmnExceptionHandler.propagateBpmnError(
-          new BpmnError(String.valueOf(signalData)),
+          new BpmnError(scopedErrorCode(String.valueOf(signalData))),
           execution);
       return;
     }

@@ -29,6 +29,8 @@ import io.vanillabp.spi.service.WorkflowEnd;
  * away. The engine's history calls such an instance terminated, and it decides that by the
  * same question. A terminate end event, an interrupting event subprocess and an error which
  * nobody catches end the instance at an element of the model, so they are a completion.
+ * Nothing reports an error nobody catches in another way, see
+ * {@code DECISIONS.pending/uncaught-bpmn-error-is-a-normal-end.md}.
  * <p>
  * Why a listener is added to the deployed model, and only where a handler exists, is decision 5 in
  * the repository's DECISIONS.md.

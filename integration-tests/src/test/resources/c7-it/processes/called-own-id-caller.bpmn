@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  id="Definitions_CalledOwnIdCaller"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <!-- hands every variable, the id of its aggregate among them, to a process which has a
+       workflow aggregate of its own. The call activity is asynchronous, so a refused start
+       becomes an incident of this job -->
+  <bpmn:process id="CalledOwnIdCallerProcess" isExecutable="true">
+    <bpmn:startEvent id="Event_Start">
+      <bpmn:outgoing>Flow_ToCall</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_ToCall" sourceRef="Event_Start" targetRef="Activity_CallWithId" />
+    <bpmn:callActivity id="Activity_CallWithId" calledElement="CalledOwnChildProcess"
+                       camunda:asyncBefore="true">
+      <bpmn:extensionElements>
+        <camunda:in variables="all" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToCall</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEnd</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:sequenceFlow id="Flow_ToEnd" sourceRef="Activity_CallWithId" targetRef="Event_End" />
+    <bpmn:endEvent id="Event_End">
+      <bpmn:incoming>Flow_ToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+</bpmn:definitions>

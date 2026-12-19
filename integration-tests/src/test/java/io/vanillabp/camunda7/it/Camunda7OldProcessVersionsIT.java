@@ -1,5 +1,7 @@
 package io.vanillabp.camunda7.it;
 
+import static io.vanillabp.camunda7.it.StartupFindingsOf.noneOf;
+import static io.vanillabp.camunda7.it.StartupFindingsOf.oneOf;
 import static io.vanillabp.integration.adapter.migration.workflowtask.DeployedProcessVersionsCheck.A_VERSION_OF_A_PROCESS;
 import static io.vanillabp.integration.adapter.migration.workflowtask.DeployedProcessVersionsCheck.SERVED_BY_NO_METHOD;
 import static io.vanillabp.integration.adapter.migration.workflowtask.DeployedProcessVersionsCheck.STILL_RUN_ON_AN_OUTFADED_VERSION;
@@ -7,6 +9,8 @@ import static io.vanillabp.integration.adapter.migration.workflowtask.DeployedPr
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
 
 import org.camunda.bpm.engine.RepositoryService;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +24,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import io.vanillabp.camunda7.wiring.SuspendedProcessDefinitions;
 import io.vanillabp.integration.test.utils.CapturedOutput;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
+import io.vanillabp.integration.test.utils.startup.StartupFindingsReader.StartupFinding;
 
 /**
  * The old-versions startup check against a REAL engine. The application deploys version 1
@@ -38,12 +43,14 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
  * is the emergency exit, which says on every start that it was taken.
  * <p>
  * Every case is a full boot, because the question is what a START reports. The findings are
- * read from the captured output, not from a log appender. Spring Boot resets the logging
- * context while it starts, and that removes an appender attached before. The engine keeps
- * its deployments in the database of this class. So the boots build on each other, and they
- * run in order.
+ * read from the application while it is still open, one entry per finding. A finding has a
+ * line which says what it is about and a sentence below it, and the words a case expects are
+ * asserted on ONE finding. In the whole output, two halves from two findings would pass as
+ * well. The emergency exit is the one exception. It is a warning in the log and no finding,
+ * so the last case reads it from the output. The engine keeps its deployments in the database
+ * of this class. So the boots build on each other, and they run in order.
  * <p>
- * Every sentence which a case here asks NOT to be in the output is asserted POSITIVELY by
+ * Every sentence which a case here asks NOT to be in the findings is asserted POSITIVELY by
  * another case of this class. A negative assertion on a text goes quiet the moment the text
  * is reworded, and nothing says so. The positive one beside it fails, and whoever reworded
  * the message is sent to both.
@@ -128,55 +135,63 @@ public class Camunda7OldProcessVersionsIT {
   @Test
   @Order(3)
   @DisplayName("What version 1 still needs is reported, and the workflow running on it makes it an error")
-  public void theUnservedTaskOfTheOldVersionIsReported(
-      final CapturedOutput output) {
+  public void theUnservedTaskOfTheOldVersionIsReported() {
 
-    final var reported = whatIsReportedWhileBooting(output, "v2");
+    final var reported = whatIsReportedWhileBooting("v2");
     // this case carries the positive side of every sentence which the cases below ask NOT
     // to be there. A negative assertion on a text stops checking the moment the text is
     // reworded, and it says nothing about it. The positive one next to it goes red instead.
     assertTrue(
-        reported.contains("definition(s) 'servedForAnUnknownVersion'"),
-        "the unserved task of version 1 is named");
+        oneOf(
+            reported,
+            A_VERSION_OF_A_PROCESS.formatted("1", "OldProcessVersionsProcess"),
+            "definition(s) 'servedForAnUnknownVersion'",
+            SERVED_BY_NO_METHOD),
+        () -> "one finding names the unserved task of version 1 and says what is missing for it: "
+            + reported);
     assertTrue(
-        reported.contains(SERVED_BY_NO_METHOD),
-        "and the finding says what is missing for it");
-    assertTrue(
-        reported.contains(A_VERSION_OF_A_PROCESS.formatted("1", "OldProcessVersionsProcess")),
-        "the finding is about version 1 of that process");
-    assertTrue(reported.contains(STILL_RUN_ON_THIS_VERSION), "the workflow of version 1 is counted");
-    assertTrue(reported.contains("OldProcessVersionsProcess"), "the process is named");
-    assertTrue(reported.contains("outfaded-versions"), "the way out is named");
+        oneOf(
+            reported,
+            A_VERSION_OF_A_PROCESS.formatted("1", "OldProcessVersionsProcess"),
+            STILL_RUN_ON_THIS_VERSION,
+            "outfaded-versions"),
+        () -> "one finding counts the workflow of version 1 and names the way out: "
+            + reported);
     // the method kept for version 1 serves its task, so that one is not demanded
     assertTrue(
-        !reported.contains("definition(s) 'droppedInVersionTwo'"),
-        "the task served by the version-1 method is not reported");
+        noneOf(reported, "definition(s) 'droppedInVersionTwo'"),
+        () -> "the task served by the version-1 method is not reported: "
+            + reported);
     // the method which names a version this engine never had never runs, and the start says
     // so
-    assertTrue(reported.contains("servedForAnUnknownVersion' (version '0')"), "the dead method is named");
-    assertTrue(reported.contains("the method never runs"), "and what that means is said");
+    assertTrue(
+        oneOf(reported, "servedForAnUnknownVersion' (version '0')", "the method never runs"),
+        () -> "one finding names the dead method and what that means: "
+            + reported);
 
   }
 
   @Test
   @Order(4)
   @DisplayName("Fading version 1 out stops the demand and names the workflow left behind")
-  public void fadingTheOldVersionOutChangesTheFinding(
-      final CapturedOutput output) {
+  public void fadingTheOldVersionOutChangesTheFinding() {
 
     final var reported = whatIsReportedWhileBooting(
-        output,
         "v2",
         "--vanillabp.workflow-modules.c7-it.adapters.c7.outfaded-versions=<2");
     assertTrue(
-        !reported.contains(SERVED_BY_NO_METHOD),
-        "an outfaded version is not checked for unserved tasks");
-    assertTrue(reported.contains(STILL_RUN_ON_AN_OUTFADED_VERSION.formatted("1")),
-        "the workflow left behind is reported");
-    assertTrue(reported.contains("outfaded-versions-in-use"), "and how to make that stop the start");
+        noneOf(reported, SERVED_BY_NO_METHOD),
+        () -> "an outfaded version is not checked for unserved tasks: "
+            + reported);
+    assertTrue(
+        oneOf(reported, STILL_RUN_ON_AN_OUTFADED_VERSION.formatted("1"), "outfaded-versions-in-use"),
+        () -> "one finding reports the workflow left behind and how to make that stop the start: "
+            + reported);
     // the method kept for version 1 serves nothing once that version is faded out
-    assertTrue(reported.contains("droppedInVersionTwo"), "the method for the faded-out version is named");
-    assertTrue(reported.contains("faded out by"), "and the reason is the configuration");
+    assertTrue(
+        oneOf(reported, "droppedInVersionTwo", "faded out by"),
+        () -> "one finding names the method for the faded-out version, and the configuration as the reason: "
+            + reported);
 
   }
 
@@ -212,19 +227,20 @@ public class Camunda7OldProcessVersionsIT {
   @Test
   @Order(7)
   @DisplayName("A suspended version is checked like every other one")
-  public void aSuspendedVersionIsStillReported(
-      final CapturedOutput output) {
+  public void aSuspendedVersionIsStillReported() {
 
     suspendVersionOne();
 
-    final var reported = whatIsReportedWhileBooting(output, "v2");
+    final var reported = whatIsReportedWhileBooting("v2");
     assertTrue(
-        reported.contains("'servedForAnUnknownVersion'"),
-        "suspending version 1 does not answer what it still needs");
+        oneOf(reported, A_VERSION_OF_A_PROCESS.formatted("1", "OldProcessVersionsProcess"),
+            "'servedForAnUnknownVersion'"),
+        () -> "suspending version 1 does not answer what it still needs: "
+            + reported);
     assertTrue(
-        reported.contains(A_VERSION_OF_A_PROCESS.formatted("1", "OldProcessVersionsProcess")),
-        "the finding is still about version 1");
-    assertTrue(reported.contains(STILL_RUN_ON_THIS_VERSION), "and its workflow is counted as before");
+        oneOf(reported, A_VERSION_OF_A_PROCESS.formatted("1", "OldProcessVersionsProcess"), STILL_RUN_ON_THIS_VERSION),
+        () -> "and its workflow is counted as before: "
+            + reported);
 
   }
 
@@ -236,21 +252,28 @@ public class Camunda7OldProcessVersionsIT {
 
     System.setProperty(SuspendedProcessDefinitions.IGNORE_PROPERTY, "true");
     try {
-      final var reported = whatIsReportedWhileBooting(output, "v2");
+      final var reported = whatIsReportedWhileBooting("v2");
 
-      assertTrue(reported.contains("emergency exit for one start"), "the start says the switch was taken");
+      // the switch is no finding of the startup check. It is a warning in the log, written
+      // before the check runs, so it is read from the output
+      assertTrue(output.getAll().contains("emergency exit for one start"), "the start says the switch was taken");
       assertTrue(
-          reported.contains("version(s) 1 of BPMN process 'OldProcessVersionsProcess'"),
+          output.getAll().contains("version(s) 1 of BPMN process 'OldProcessVersionsProcess'"),
           "and names the version it left out");
       assertTrue(
-          !reported.contains(SERVED_BY_NO_METHOD),
-          "nothing is demanded of the suspended version any more");
+          noneOf(reported, SERVED_BY_NO_METHOD),
+          () -> "nothing is demanded of the suspended version any more: "
+              + reported);
       assertTrue(
-          !reported.contains(STILL_RUN_ON_THIS_VERSION),
-          "and its workflow is not counted either");
+          noneOf(reported, STILL_RUN_ON_THIS_VERSION),
+          () -> "and its workflow is not counted either: "
+              + reported);
       // what the switch costs on the code side. Version 1 is not among the versions which
       // the check believes the engine holds. So the method kept for it looks dead.
-      assertTrue(reported.contains("droppedInVersionTwo' (version '1')"), "the method for it looks dead now");
+      assertTrue(
+          oneOf(reported, "droppedInVersionTwo' (version '1')"),
+          () -> "the method for it looks dead now: "
+              + reported);
     } finally {
       System.clearProperty(SuspendedProcessDefinitions.IGNORE_PROPERTY);
     }
@@ -283,17 +306,16 @@ public class Camunda7OldProcessVersionsIT {
   }
 
   /**
-   * What ONE boot wrote. The captured output grows over the whole class, so every case
-   * looks at its own tail of it.
+   * What ONE boot found, read from the application while it is still open. Each finding is
+   * one entry, so a test asserts its words on one finding and not on the whole output.
    */
-  private static String whatIsReportedWhileBooting(
-      final CapturedOutput output,
+  private static List<StartupFinding> whatIsReportedWhileBooting(
       final String version,
       final String... arguments) {
 
-    final var before = output.getAll().length();
-    boot(version, arguments);
-    return output.getAll().substring(before);
+    try (var application = new SpringApplicationBuilder(TestApplication.class).run(argumentsOf(version, arguments))) {
+      return StartupFindingsOf.theApplication(application);
+    }
 
   }
 
@@ -301,11 +323,19 @@ public class Camunda7OldProcessVersionsIT {
       final String version,
       final String... arguments) {
 
+    new SpringApplicationBuilder(TestApplication.class).run(argumentsOf(version, arguments)).close();
+
+  }
+
+  private static String[] argumentsOf(
+      final String version,
+      final String... arguments) {
+
     final var boot = new String[arguments.length + 2];
     boot[0] = DATABASE;
     boot[1] = resources(version);
     System.arraycopy(arguments, 0, boot, 2, arguments.length);
-    new SpringApplicationBuilder(TestApplication.class).run(boot).close();
+    return boot;
 
   }
 

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  id="Definitions_CalledOwnCaller"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <!-- calls a process which has a workflow aggregate of its own, and hands one variable to
+       it. Then it waits, so a test can look at the caller after the called process ended -->
+  <bpmn:process id="CalledOwnCallerProcess" isExecutable="true">
+    <bpmn:startEvent id="Event_Start">
+      <bpmn:outgoing>Flow_ToWork</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_ToWork" sourceRef="Event_Start" targetRef="Activity_CallerWork" />
+    <bpmn:serviceTask id="Activity_CallerWork" camunda:asyncBefore="true"
+                      camunda:expression="${recordCalledOwnCallerWork}">
+      <bpmn:incoming>Flow_ToWork</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToCall</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ToCall" sourceRef="Activity_CallerWork" targetRef="Activity_Call" />
+    <bpmn:callActivity id="Activity_Call" calledElement="CalledOwnChildProcess">
+      <bpmn:extensionElements>
+        <camunda:in source="childWaitsFor" target="childWaitsFor" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToCall</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToWait</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:sequenceFlow id="Flow_ToWait" sourceRef="Activity_Call" targetRef="Event_Wait" />
+    <bpmn:intermediateCatchEvent id="Event_Wait">
+      <bpmn:incoming>Flow_ToWait</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEnd</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>PT1H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="Flow_ToEnd" sourceRef="Event_Wait" targetRef="Event_End" />
+    <bpmn:endEvent id="Event_End">
+      <bpmn:incoming>Flow_ToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+</bpmn:definitions>

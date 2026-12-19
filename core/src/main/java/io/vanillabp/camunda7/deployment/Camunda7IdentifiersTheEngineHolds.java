@@ -351,7 +351,7 @@ public final class Camunda7IdentifiersTheEngineHolds {
       final var source = deployment.getSource();
       final var deployedByAVanillaBpAdapter = io.vanillabp.camunda7.wiring.Camunda7DeploymentSource
           .writtenByAVanillaBpAdapter(deployment.getName(), source);
-      final var heldBy = "Camunda deployment '%s' (source '%s', deployed at %s)"
+      final var heldBy = "Camunda 7 deployment '%s' (source '%s', deployed at %s)"
           .formatted(
               deployment.getName() != null
                   ? deployment.getName()
@@ -363,12 +363,13 @@ public final class Camunda7IdentifiersTheEngineHolds {
       return new Holder(
           deployedByAVanillaBpAdapter
               ? heldBy
-                  + ", which a VanillaBP Camunda 7 adapter deployed under another name"
+                  + ", which a VanillaBP adapter of the Camunda 7 family deployed under another name"
               : heldBy
                   + ", which nothing of this workflow module deployed",
-          // a source which names a Camunda 7 adapter of VanillaBP may be this very
-          // application. Another adapter id is what a migration between two engines looks
-          // like. And another workflow module of the application writes its own name, too
+          // a source which names a VanillaBP adapter may be this very application. The
+          // adapters of the Camunda 7 family write the same form on the same tables. Another
+          // adapter id is what a migration between two engines looks like. And another
+          // workflow module of the application writes its own name, too
           !deployedByAVanillaBpAdapter);
 
     }
