@@ -150,34 +150,32 @@ public class Camunda7OldProcessVersionsTest {
     prodModeTest.setRuntimeProperties(theBootDeploying("v2"));
     prodModeTest.start();
 
-    final var reported = prodModeTest.getStartupConsoleOutput();
+    final var reported = startupFindings();
     assertEveryVersionIsRegisteredWithTheJobExecutor();
 
     assertTrue(
-        reported.contains(A_VERSION_OF_A_PROCESS.formatted("2", "OldProcessVersionsProcess")),
-        () -> "the check has to report the version the parked workflow runs on: "
-            + reported);
-    assertTrue(
-        reported.contains(STILL_RUN_ON_THIS_VERSION),
-        () -> "and it has to count the workflows sitting on that version: "
-            + reported);
-    assertTrue(
-        reported.contains("OldProcessVersionsProcess"),
-        () -> "the report has to name the BPMN process: "
+        oneOf(
+            reported,
+            A_VERSION_OF_A_PROCESS.formatted("2", "OldProcessVersionsProcess"),
+            STILL_RUN_ON_THIS_VERSION,
+            "outfaded-versions"),
+        () -> "one finding has to report the version the parked workflow runs on, count the "
+            + "workflows on it and say how an operator retires a version: "
             + reported);
     // checked in the same shape which the case below asks NOT to be there. So if that
     // sentence is reworded, this fails, and the negative check does not just go quiet
     assertTrue(
-        reported.contains("definition(s) 'servedForAnUnknownVersion'"),
-        () -> "the report has to name the task definition nobody serves for that version: "
+        oneOf(
+            reported,
+            A_VERSION_OF_A_PROCESS.formatted("2", "OldProcessVersionsProcess"),
+            "definition(s) 'servedForAnUnknownVersion'"),
+        () -> "one finding has to name the task definition nobody serves for that version: "
             + reported);
     assertTrue(
-        !reported.contains("definition(s) 'droppedFromTheNewModel'"),
+        reported
+            .stream()
+            .noneMatch(entry -> entry.contains("definition(s) 'droppedFromTheNewModel'")),
         () -> "the task the version-2 method still serves must not be reported as unserved: "
-            + reported);
-    assertTrue(
-        reported.contains("outfaded-versions"),
-        () -> "the report has to say how an operator retires a version: "
             + reported);
 
   }
@@ -281,6 +279,46 @@ public class Camunda7OldProcessVersionsTest {
         .extract()
         .jsonPath()
         .getList("$", String.class);
+
+  }
+
+  /**
+   * What the last start found, one line per finding: its scope, a colon and its message, as
+   * VanillaBP logs a single finding. Read from the running application, because the console
+   * output mixes the lines of all findings.
+   */
+  private static List<String> startupFindings() {
+
+    final List<Map<String, String>> findings = RestAssured
+        .given()
+        .baseUri("http://localhost")
+        .port(PORT)
+        .get("versions/startup-findings")
+        .then()
+        .statusCode(200)
+        .extract()
+        .jsonPath()
+        .getList("$");
+    return findings
+        .stream()
+        .map(finding -> finding.get("scope") == null
+            ? finding.get("message")
+            : finding.get("scope")
+                + ": "
+                + finding.get("message"))
+        .toList();
+
+  }
+
+  private static boolean oneOf(
+      final List<String> findings,
+      final String... words) {
+
+    return findings
+        .stream()
+        .anyMatch(entry -> java.util.Arrays
+            .stream(words)
+            .allMatch(entry::contains));
 
   }
 

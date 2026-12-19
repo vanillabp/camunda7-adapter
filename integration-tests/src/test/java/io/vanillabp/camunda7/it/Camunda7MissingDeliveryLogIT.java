@@ -1,5 +1,7 @@
 package io.vanillabp.camunda7.it;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -8,8 +10,8 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 
 import io.vanillabp.integration.adapter.migration.processservice.DeliveryRecords;
-import io.vanillabp.integration.test.utils.CapturedOutput;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
+import io.vanillabp.integration.test.utils.startup.StartupFindingsReader.StartupFinding;
 
 /**
  * What an application is told at startup when an adapter id may repeat a delivery and
@@ -79,11 +81,9 @@ public class Camunda7MissingDeliveryLogIT {
 
   @Test
   @DisplayName("An adapter id on its own datasource is named by the missing-delivery-log message")
-  public void ownDataSourceIsNamedByTheMissingDeliveryLogMessage(
-      final CapturedOutput output) {
+  public void ownDataSourceIsNamedByTheMissingDeliveryLogMessage() {
 
-    final var alreadyLogged = output.getAll().length();
-
+    final List<StartupFinding> findings;
     try (var application = bootWithoutADeliveryLog(
         "spring.datasource.url=jdbc:h2:mem:c7-missing-delivery-log;DB_CLOSE_DELAY=-1",
         "vanillabp.prioritized-adapters=c7,c7own", "vanillabp.adapters.c7own.type=camunda7",
@@ -91,37 +91,40 @@ public class Camunda7MissingDeliveryLogIT {
         "vanillabp.adapters.c7own.data-source-name=ownEngineDataSource",
         "vanillabp.workflow-modules.c7-it.adapters.c7own.resources-location=classpath*:c7-it/processes")) {
       Assertions.assertTrue(application.isActive());
+      findings = StartupFindingsOf.theApplication(application);
     }
 
-    final var log = output.getAll().substring(alreadyLogged);
-    Assertions.assertTrue(log.contains(MISSING_DELIVERY_LOG), () -> "expected the guiding message but got: "
-        + log);
-    Assertions.assertTrue(log.contains("adapter 'c7own'"), () -> "expected the adapter id but got: "
-        + log);
+    // 'adapter 'c7own'' is in the line of every finding about that adapter. So the words are
+    // asserted on one finding, the one which names the missing log
     Assertions
         .assertTrue(
-            log.contains("vanillabp.adapters.c7own.deduplicate-deliveries"),
-            () -> "expected the remedy naming the property key but got: "
-                + log);
+            findings
+                .stream()
+                .anyMatch(finding -> (finding.scope() != null) && finding.scope().contains("adapter 'c7own'") && finding
+                    .message().contains(MISSING_DELIVERY_LOG) && finding.message()
+                        .contains("vanillabp.adapters.c7own.deduplicate-deliveries")),
+            () -> "expected one finding about adapter 'c7own' which names the missing log and the "
+                + "property key of the remedy, but got: "
+                + findings);
 
   }
 
   @Test
   @DisplayName("An application on the shared datasource alone hears nothing about a delivery log")
-  public void sharedDataSourceSaysNothingAboutADeliveryLog(
-      final CapturedOutput output) {
+  public void sharedDataSourceSaysNothingAboutADeliveryLog() {
 
-    final var alreadyLogged = output.getAll().length();
-
+    final List<StartupFinding> findings;
     try (var application = bootWithoutADeliveryLog(
         "spring.datasource.url=jdbc:h2:mem:c7-missing-delivery-log-shared;DB_CLOSE_DELAY=-1")) {
       Assertions.assertTrue(application.isActive());
+      findings = StartupFindingsOf.theApplication(application);
     }
 
     Assertions
-        .assertFalse(
-            output.getAll().substring(alreadyLogged).contains(MISSING_DELIVERY_LOG),
-            "an engine delivering in the application's transaction needs no delivery log");
+        .assertTrue(
+            StartupFindingsOf.noneOf(findings, MISSING_DELIVERY_LOG),
+            () -> "an engine delivering in the application's transaction needs no delivery log, but got: "
+                + findings);
 
   }
 

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.vanillabp.camunda7.quarkus.runtime.Camunda7QuarkusEngineRegistry;
+import io.vanillabp.integration.adapter.migration.config.MigrationAdapterProperties;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -33,6 +34,9 @@ public class C7VersionsController {
 
   @Inject
   Camunda7QuarkusEngineRegistry engineRegistry;
+
+  @Inject
+  MigrationAdapterProperties properties;
 
   /**
    * Deploys the old model of the process, the way a node which still runs the older release
@@ -145,6 +149,32 @@ public class C7VersionsController {
                 .sorted()
                 .toList());
     return reported;
+
+  }
+
+  /**
+   * What the start of this application found, one entry per finding. The test asserts the
+   * words it expects on ONE finding. In the whole console output, two halves taken from two
+   * different findings would pass as well.
+   *
+   * @return One map per finding, with its <code>scope</code> (<code>null</code> for a finding
+   *         about the whole application) and its <code>message</code>
+   */
+  @GET
+  @Path("/startup-findings")
+  public List<Map<String, String>> startupFindings() {
+
+    return properties
+        .startupFindings()
+        .findings()
+        .stream()
+        .map(finding -> {
+          final var entry = new LinkedHashMap<String, String>();
+          entry.put("scope", finding.scope());
+          entry.put("message", finding.message());
+          return (Map<String, String>) entry;
+        })
+        .toList();
 
   }
 

@@ -140,8 +140,8 @@
       <artifactId>shrinkwrap-api</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- Only the tests use it directly. It stays at compile scope, because the application
-         gets it through the adapter, and scope 'test' here would take it away. -->
+    <!-- The application gets it through the adapter. It is declared, because the test
+         application reads its startup findings from it, and the tests use it as well. -->
     <dependency>
       <groupId>io.vanillabp.adapter</groupId>
       <artifactId>migration-adapter</artifactId>
