@@ -34,6 +34,8 @@
 # wrote nothing. load-test/README.md says what to look at when it turns red.
 
 set -euo pipefail
+# with CDPATH set, "cd dir" prints the directory, and "$(cd dir && pwd)" returns two lines
+unset CDPATH
 
 baseline=""
 record_dir=""
