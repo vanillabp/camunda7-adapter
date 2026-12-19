@@ -33,6 +33,19 @@ This adapter runs on both platforms VanillaBP supports:
 Coverage is measured separately per platform. The tests of one platform never cover the code
 of the other. Click a badge to open its report.
 
+Once a week, the fixed work of the platform's load run runs against an embedded Camunda 7 engine:
+once with the adapter of the current commit and once with the newest release. The graph shows the
+median of the current commit divided by the median of the release, week by week. A line near 1.0
+means that a change did not make the adapter cost more on the same engine. It does not say how fast
+your application will be, and it is not comparable with the graphs of another adapter or of the
+platform. A changed number of database statements per start, completion or message opens an issue
+at once. A time opens one when it is more than ten percent slower in two weeks in a row. Every row
+of the record names the engine version of both sides and the database, so a new engine version can
+be told apart from a change of ours. [`load-test/README.md`](./load-test/README.md) says what the
+run measures and how to run it yourself.
+
+![Load run, Spring Boot](https://raw.githubusercontent.com/wiki/vanillabp/camunda7-adapter/load/spring-boot.svg)
+
 ## Coordinates
 
 The adapter is built on top of `adapter-platform-integration`. That is the platform-neutral
@@ -2205,6 +2218,12 @@ Version 2 is published as `io.vanillabp`. Version 1 was published as
 on the branch `maintenance/1.x` of
 [`camunda-community-hub/vanillabp-camunda7-adapter`](https://github.com/camunda-community-hub/vanillabp-camunda7-adapter)
 and releases from there.
+
+Once a week, `load-run.yaml` runs the fixed work of the platform's load run against the embedded
+engine, with the adapter of `main` and with the newest release. It writes one row into the wiki and
+keeps an issue labelled `load-run` open while it is red. It is no check of a pull request, and
+nothing on `main` depends on it. `vanillabp/ops` starts it, like the nightly build.
+[`load-test/README.md`](./load-test/README.md) describes it.
 
 ## Test coverage
 
