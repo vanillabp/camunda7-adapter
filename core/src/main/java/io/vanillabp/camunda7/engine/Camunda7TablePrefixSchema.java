@@ -9,6 +9,8 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
+import org.camunda.bpm.engine.ProcessEngine;
+
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -39,6 +41,15 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public final class Camunda7TablePrefixSchema {
+
+  /**
+   * Where the engine's jar keeps its resources, e.g. <code>org/camunda/bpm/engine</code>. It is
+   * taken from the engine's own package and not written as text, so a message names the right
+   * folder in a fork of Camunda 7 as well.
+   */
+  private static final String ENGINE_RESOURCES = ProcessEngine.class
+      .getPackageName()
+      .replace('.', '/');
 
   /**
    * The tables Camunda's own schema check asks for. There is one per engine component,
@@ -141,7 +152,7 @@ public final class Camunda7TablePrefixSchema {
       throw new Camunda7StartupExplanation(
           """
               Camunda 7 adapter '%s' is configured with the table prefix '%s' \
-              ('vanillabp.adapters.%s.table-prefix') and 'database-schema-update: %s'. Camunda \
+              ('vanillabp.adapters.%s.table-prefix') and 'database-schema-update: %s'. Camunda 7 \
               cannot create prefixed tables: its schema management executes the DDL shipped with \
               the engine, and those statements name the tables verbatim, so it would create a set \
               of ACT_* tables in %s - not the tables this adapter id reads."""
@@ -159,7 +170,7 @@ public final class Camunda7TablePrefixSchema {
           """
               Camunda 7 adapter '%s' runs on the table prefix '%s' \
               ('vanillabp.adapters.%s.table-prefix') in %s, but these tables of it are missing: \
-              %s. A prefixed engine needs a schema which is there already, because Camunda's own \
+              %s. A prefixed engine needs a schema which is there already, because Camunda 7's own \
               schema management ignores the prefix."""
               .formatted(
                   adapterId,
@@ -190,13 +201,12 @@ public final class Camunda7TablePrefixSchema {
         Two ways on:
           - create the tables of the prefix '%s' yourself and switch the engine's schema \
         management off ('vanillabp.adapters.%s.database-schema-update: false'). The statements \
-        come with the engine, under 'org/camunda/bpm/engine/db/create/' respectively as the \
-        Liquibase changelog 'org/camunda/bpm/engine/db/liquibase/camunda-changelog.xml' in \
-        camunda-engine-<version>.jar, and the prefix has to be applied to them.
+        come with the engine, in its jar: under '%s/db/create/', and as the Liquibase \
+        changelog under '%s/db/liquibase/'. The prefix has to be applied to them.
           - give this adapter id a database of its own \
         ('vanillabp.adapters.%s.data-source-name'), where the engine creates and upgrades its \
         schema itself and no prefix is needed."""
-        .formatted(tablePrefix, adapterId, adapterId);
+        .formatted(tablePrefix, adapterId, ENGINE_RESOURCES, ENGINE_RESOURCES, adapterId);
 
   }
 

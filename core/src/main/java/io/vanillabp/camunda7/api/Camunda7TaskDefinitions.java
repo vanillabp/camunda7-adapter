@@ -5,6 +5,8 @@ import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.camunda.bpm.engine.impl.task.TaskDefinition;
 import org.camunda.bpm.model.bpmn.instance.UserTask;
 
+import io.vanillabp.camunda7.wiring.Camunda7ExtensionElements;
+
 /**
  * What a user task is called.
  *
@@ -41,8 +43,6 @@ import org.camunda.bpm.model.bpmn.instance.UserTask;
  */
 public final class Camunda7TaskDefinitions {
 
-  private static final String CAMUNDA_NS = "http://camunda.org/schema/1.0/bpmn";
-
   private static final String FORM_KEY_ATTRIBUTE = "formKey";
 
   private Camunda7TaskDefinitions() {
@@ -68,9 +68,10 @@ public final class Camunda7TaskDefinitions {
   /**
    * The form key as the modeller wrote it, read from the model.
    * <p>
-   * It is read by namespace and name, not through the typed getter of the Camunda model API.
-   * The Camunda 7 forks renamed those getters along with their packages. An attribute read by
-   * namespace and name survives that rename.
+   * It is read through {@link Camunda7ExtensionElements}, not through the typed getter of the
+   * model API. The recipe which generates the code of the Operaton fork renames that getter
+   * only where it is called on the implementing class, not on the interface {@code UserTask}.
+   * The helper reads the engine's own namespace and the Camunda one, as the typed getter does.
    *
    * @param userTask The user task of a BPMN model, or <code>null</code>
    * @return The written form key, or <code>null</code> where the model carries none
@@ -80,7 +81,7 @@ public final class Camunda7TaskDefinitions {
 
     return userTask == null
         ? null
-        : userTask.getAttributeValueNs(CAMUNDA_NS, FORM_KEY_ATTRIBUTE);
+        : Camunda7ExtensionElements.attributeOf(userTask, FORM_KEY_ATTRIBUTE);
 
   }
 

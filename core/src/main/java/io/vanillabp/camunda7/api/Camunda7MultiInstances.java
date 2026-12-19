@@ -63,16 +63,6 @@ import io.vanillabp.integration.adapter.spi.workflowtask.MultiInstanceValue;
  */
 public final class Camunda7MultiInstances {
 
-  /**
-   * The attribute naming the variable each iteration gets its item in. It is read by
-   * namespace and name, not through the typed getter of the Camunda model API. The Camunda 7
-   * forks renamed those getters along with their packages. An attribute read by namespace and
-   * name survives that rename.
-   */
-  private static final String ELEMENT_VARIABLE_ATTRIBUTE = "elementVariable";
-
-  private static final String CAMUNDA_NS = "http://camunda.org/schema/1.0/bpmn";
-
   private Camunda7MultiInstances() {
   }
 
@@ -83,8 +73,9 @@ public final class Camunda7MultiInstances {
    * <code>null</code>. The deployment refuses such a pairing, see
    * {@code Camunda7MultiInstanceItems}.
    * <p>
-   * It is published here because the deployment reads the same attribute. And reading an
-   * attribute by namespace is the one part of this class which a Camunda 7 fork changes.
+   * It is published here because the deployment reads the same attribute. It is read through
+   * the typed getter of the model API. A fork of Camunda 7 renames that getter with the
+   * engine, and in a fork with a namespace of its own the getter reads both namespaces.
    *
    * @param loop The multi-instance characteristics of the element
    * @return The variable name, or <code>null</code>
@@ -94,7 +85,7 @@ public final class Camunda7MultiInstances {
 
     return loop == null
         ? null
-        : loop.getAttributeValueNs(CAMUNDA_NS, ELEMENT_VARIABLE_ATTRIBUTE);
+        : loop.getCamundaElementVariable();
 
   }
 

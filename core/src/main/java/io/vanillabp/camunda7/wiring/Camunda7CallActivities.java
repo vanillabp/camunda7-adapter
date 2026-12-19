@@ -4,6 +4,7 @@ import java.util.stream.Stream;
 
 import org.camunda.bpm.engine.delegate.DelegateExecution;
 import org.camunda.bpm.model.bpmn.BpmnModelInstance;
+import org.camunda.bpm.model.bpmn.impl.BpmnModelConstants;
 import org.camunda.bpm.model.bpmn.instance.CallActivity;
 import org.camunda.bpm.model.bpmn.instance.ExtensionElements;
 import org.camunda.bpm.model.bpmn.instance.FlowElement;
@@ -121,9 +122,12 @@ public final class Camunda7CallActivities {
           if (passesBusinessKeyAlready(callActivity)) {
             return;
           }
-          final var camundaIn = model.newInstance(CamundaIn.class);
-          camundaIn.setCamundaBusinessKey(PARENT_BUSINESS_KEY_EXPRESSION);
-          extensionElementsOf(model, callActivity).addChildElement(camundaIn);
+          // in the namespace of the modeller's own mappings, or an engine with two
+          // namespaces would read only this one
+          final var businessKeyIn = Camunda7ExtensionElements
+              .newChildOf(model, extensionElementsOf(model, callActivity), CamundaIn.class);
+          Camunda7ExtensionElements.setAttribute(
+              businessKeyIn, BpmnModelConstants.CAMUNDA_ATTRIBUTE_BUSINESS_KEY, PARENT_BUSINESS_KEY_EXPRESSION);
           log.debug(
               "Camunda7: call activity '{}' of BPMN process '{}' (workflow module '{}') passes the "
                   + "business key to '{}' - both work on the same workflow aggregate",
@@ -374,10 +378,12 @@ public final class Camunda7CallActivities {
     if (continuesTheCallersWorkflowAggregate(callActivity)) {
       return;
     }
-    final var property = model.newInstance(CamundaProperty.class);
-    property.setCamundaName(SAME_WORKFLOW_AGGREGATE_PROPERTY);
-    property.setCamundaValue(Boolean.TRUE.toString());
-    propertiesContainerOf(model, callActivity).getCamundaProperties().add(property);
+    final var property = Camunda7ExtensionElements
+        .newChildOf(model, propertiesContainerOf(model, callActivity), CamundaProperty.class);
+    Camunda7ExtensionElements.setAttribute(
+        property, BpmnModelConstants.CAMUNDA_ATTRIBUTE_NAME, SAME_WORKFLOW_AGGREGATE_PROPERTY);
+    Camunda7ExtensionElements.setAttribute(
+        property, BpmnModelConstants.CAMUNDA_ATTRIBUTE_VALUE, Boolean.TRUE.toString());
 
   }
 
@@ -409,9 +415,7 @@ public final class Camunda7CallActivities {
     if (!existing.isEmpty()) {
       return existing.getFirst();
     }
-    final var properties = model.newInstance(CamundaProperties.class);
-    extensionElements.addChildElement(properties);
-    return properties;
+    return Camunda7ExtensionElements.newChildOf(model, extensionElements, CamundaProperties.class);
 
   }
 
