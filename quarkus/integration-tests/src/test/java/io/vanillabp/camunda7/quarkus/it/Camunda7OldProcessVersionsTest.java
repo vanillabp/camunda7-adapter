@@ -199,7 +199,10 @@ public class Camunda7OldProcessVersionsTest {
         .then()
         .statusCode(200)
         .extract()
-        .as(Map.class);
+        // JsonPath, not Jackson: what JSON arrays turn into then does not depend on the
+        // Jackson modules on the class path
+        .jsonPath()
+        .getMap("$");
     assertEquals(Boolean.TRUE, jobExecutor.get("deploymentAware"),
         "the engine works deployment-aware, as in version 1");
     final var ofTheWorkflowModule = (List<String>) jobExecutor.get("ofTheWorkflowModule");
