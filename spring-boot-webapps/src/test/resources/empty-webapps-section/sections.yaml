@@ -1,0 +1,6 @@
+vanillabp:
+  adapters:
+    camunda7: {}
+    second:
+      webapps: {}
+    third: {}

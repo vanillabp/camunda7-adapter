@@ -117,9 +117,13 @@
       <artifactId>mockito-core</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- Only the tests use these four directly. They stay at compile scope, because the main
+    <!-- Only the tests use these five directly. They stay at compile scope, because the main
          code needs them on its classpath as well: it gets them through the adapter and the
          webapp starter. Scope 'test' here would take them away from the main code. -->
+    <dependency>
+      <groupId>io.vanillabp</groupId>
+      <artifactId>vanillabp-spring-boot-integration</artifactId>
+    </dependency>
     <dependency>
       <groupId>io.vanillabp</groupId>
       <artifactId>camunda7-adapter</artifactId>
