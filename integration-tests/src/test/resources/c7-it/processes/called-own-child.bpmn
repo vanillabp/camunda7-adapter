@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  id="Definitions_CalledOwnChild"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <!-- called by a call activity, but the process of a workflow service of its own. It
+       waits as long as the caller's variable says -->
+  <bpmn:process id="CalledOwnChildProcess" isExecutable="true">
+    <bpmn:startEvent id="Event_ChildStart">
+      <bpmn:outgoing>Flow_ToChildWork</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_ToChildWork" sourceRef="Event_ChildStart" targetRef="Activity_ChildWork" />
+    <bpmn:serviceTask id="Activity_ChildWork" camunda:asyncBefore="true"
+                      camunda:expression="${recordCalledOwnChildWork}">
+      <bpmn:incoming>Flow_ToChildWork</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToChildWait</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ToChildWait" sourceRef="Activity_ChildWork" targetRef="Event_ChildWait" />
+    <bpmn:intermediateCatchEvent id="Event_ChildWait">
+      <bpmn:incoming>Flow_ToChildWait</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToChildEnd</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>${childWaitsFor}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="Flow_ToChildEnd" sourceRef="Event_ChildWait" targetRef="Event_ChildEnd" />
+    <bpmn:endEvent id="Event_ChildEnd">
+      <bpmn:incoming>Flow_ToChildEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+</bpmn:definitions>

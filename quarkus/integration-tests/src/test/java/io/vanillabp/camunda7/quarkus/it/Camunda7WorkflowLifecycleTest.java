@@ -110,7 +110,6 @@ public class Camunda7WorkflowLifecycleTest {
 
   }
 
-  @SuppressWarnings("unchecked")
   private static Map<String, Object> post(
       final String path) {
 
@@ -119,7 +118,8 @@ public class Camunda7WorkflowLifecycleTest {
         .then()
         .statusCode(200)
         .extract()
-        .as(Map.class);
+        .jsonPath()
+        .getMap("$");
 
   }
 
@@ -133,16 +133,19 @@ public class Camunda7WorkflowLifecycleTest {
 
   }
 
-  @SuppressWarnings("unchecked")
   private static Map<String, Object> object(
       final String path) {
 
+    // read with JsonPath, not with Jackson. Jackson turns a JSON array into whatever list
+    // the Jackson modules on the class path say, and a module for Scala makes it a Scala
+    // list, which is no java.util.List
     return api()
         .get(path)
         .then()
         .statusCode(200)
         .extract()
-        .as(Map.class);
+        .jsonPath()
+        .getMap("$");
 
   }
 

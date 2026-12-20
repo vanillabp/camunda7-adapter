@@ -21,7 +21,6 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.vanillabp.integration.test.utils.CapturedOutput;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
@@ -134,27 +133,26 @@ public class Camunda7HandlersOfTheOwnVersionIT {
   @Test
   @Order(4)
   @DisplayName("Without the methods of version 1 its workflow ends in incidents instead of running the new methods")
-  public void aRemovedMethodOfVersionOneIsAnIncident(
-      final CapturedOutput output) throws Exception {
+  public void aRemovedMethodOfVersionOneIsAnIncident() throws Exception {
 
     assertNotNull(continuedWithoutTheOldMethods, "the workflow of the first case has to exist");
 
-    final var beforeTheBoot = output.getAll().length();
     final var application = boot("own-version-removed", "v2");
     try {
-      // the start already says what version 1 is missing, before any workflow runs into it
-      final var reported = output.getAll().substring(beforeTheBoot);
+      // the start already says what version 1 is missing, before any workflow runs into it.
+      // One finding has to say all of it: the version, the task definitions nothing serves
+      // any more, and that no method serves them
+      final var reported = StartupFindingsOf.theApplication(application);
       assertTrue(
-          reported.contains(A_VERSION_OF_A_PROCESS.formatted("1", "OwnVersionProcess")),
-          () -> "the start has to name the version which misses methods: "
-              + reported);
-      assertTrue(
-          reported.contains("'ownVersionOldExpression'") && reported.contains("'ownVersionOldDelegate'"),
-          () -> "and the task definitions nothing serves any more: "
-              + reported);
-      assertTrue(
-          reported.contains(SERVED_BY_NO_METHOD),
-          () -> "and that no method serves them: "
+          StartupFindingsOf
+              .oneOf(
+                  reported,
+                  A_VERSION_OF_A_PROCESS.formatted("1", "OwnVersionProcess"),
+                  "'ownVersionOldExpression'",
+                  "'ownVersionOldDelegate'",
+                  SERVED_BY_NO_METHOD),
+          () -> "one finding has to name the version which misses methods, the task definitions "
+              + "nothing serves any more, and that no method serves them: "
               + reported);
 
       final var workflowService = application.getBean(OwnVersionRemovedWorkflowService.class);

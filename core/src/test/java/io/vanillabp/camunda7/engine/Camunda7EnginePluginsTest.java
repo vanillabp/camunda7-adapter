@@ -119,7 +119,7 @@ public class Camunda7EnginePluginsTest {
     final var noPlugin = assertThrowsExactly(
         IllegalStateException.class,
         () -> Camunda7EnginePlugins.of("c7", configured("java.lang.String", Map.of())));
-    assertTrue(noPlugin.getMessage().contains("is not a Camunda engine plugin"), noPlugin.getMessage());
+    assertTrue(noPlugin.getMessage().contains("is not a Camunda 7 engine plugin"), noPlugin.getMessage());
 
     final var notCreatable = assertThrowsExactly(
         IllegalStateException.class,

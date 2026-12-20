@@ -29,6 +29,9 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
  * That is why the SPI promises no mapping of modelled paths any more, and every adapter
  * measures its own engine.
  * <p>
+ * A BPMN error which no boundary event catches ends the instance at the task which raised
+ * it. That is a completion as well, and the engine raises no incident. Camunda 8 raises one.
+ * <p>
  * An instance which somebody removes from outside is canceled, with a reason or without
  * one. Without a reason is what the REST API and the web app do.
  */
@@ -53,6 +56,12 @@ public class Camunda7WorkflowEndKindIT {
 
   @Autowired
   private EndKindEventSubprocessRepository eventSubprocessRepository;
+
+  @Autowired
+  private EndKindUncaughtErrorWorkflowService uncaughtErrorWorkflowService;
+
+  @Autowired
+  private EndKindUncaughtErrorRepository uncaughtErrorRepository;
 
   @Autowired
   private EndKindDeleteWorkflowService deleteWorkflowService;
@@ -133,6 +142,46 @@ public class Camunda7WorkflowEndKindIT {
         HistoricProcessInstance.STATE_COMPLETED,
         historicStateOf(aggregateId),
         "the history calls the instance completed as well");
+
+  }
+
+  @Test
+  @DisplayName("A BPMN error which nobody catches completes the workflow at the task which raised it")
+  public void anErrorNobodyCatchesCompletesTheWorkflow() throws Exception {
+
+    final var aggregateId = transactionTemplate
+        .execute(status -> uncaughtErrorWorkflowService.startWorkflow().getId());
+
+    awaitUntil(
+        () -> endedAs(() -> uncaughtErrorRepository.findById(aggregateId).orElseThrow().getEndedAs()) != null,
+        "the workflow to end after its task raised an error nobody catches");
+
+    // the engine ends the workflow quietly at the task which raised the error. The adapter
+    // passes the error on and does not follow it. So the application hears a completion like
+    // for every other end, with the id of that task (see
+    // DECISIONS.pending/uncaught-bpmn-error-is-a-normal-end.md)
+    assertEquals(
+        "COMPLETED/Activity_Throw",
+        endedAs(() -> uncaughtErrorRepository.findById(aggregateId).orElseThrow().getEndedAs()),
+        "an uncaught error is reported like every other end");
+    assertEquals(
+        HistoricProcessInstance.STATE_COMPLETED,
+        historicStateOf(aggregateId),
+        "the history calls the instance completed as well");
+    final var processInstanceId = processEngine
+        .getHistoryService()
+        .createHistoricProcessInstanceQuery()
+        .processInstanceBusinessKey(String.valueOf(aggregateId))
+        .singleResult()
+        .getId();
+    assertEquals(
+        0,
+        processEngine
+            .getHistoryService()
+            .createHistoricIncidentQuery()
+            .processInstanceId(processInstanceId)
+            .count(),
+        "the engine raises no incident for it");
 
   }
 

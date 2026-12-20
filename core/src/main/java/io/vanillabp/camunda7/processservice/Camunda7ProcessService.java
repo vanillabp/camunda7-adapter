@@ -869,7 +869,8 @@ public class Camunda7ProcessService<A> implements MigratableProcessService<A> {
 
     signalTask(
         theCallOf(request),
-        scopedIdentifier(request.workflowModuleId(), request.bpmnErrorCode()),
+        // the task's behavior scopes it, see Camunda7WorkflowTaskBehavior.SIGNAL_CANCEL
+        request.bpmnErrorCode(),
         true,
         () -> {
           final var workflowAggregate = request.aggregatePersistence().loadById(request.workflowAggregateId());
@@ -902,7 +903,7 @@ public class Camunda7ProcessService<A> implements MigratableProcessService<A> {
 
     executeUserTask(
         theCallOf(request),
-        scopedIdentifier(request.workflowModuleId(), request.bpmnErrorCode()),
+        request.bpmnErrorCode(),
         true,
         () -> refreshSharedValuesOfUserTask(
             request.taskId(),
@@ -1918,7 +1919,8 @@ public class Camunda7ProcessService<A> implements MigratableProcessService<A> {
    * the command in a transaction of its own.
    *
    * @param call The call of the entry. Its task is the parked execution's ID
-   * @param bpmnErrorCode The BPMN error code or <code>null</code> to complete
+   * @param bpmnErrorCode The BPMN error code as the application wrote it, or <code>null</code>
+   *        to complete. The behavior of the task scopes it
    * @param tolerateGoneTask Whether a no-longer-existing execution is tolerated
    *        instead of failing. Phase two is at-least-once, so a repeated dispatch finds
    *        the task ended by the first one
@@ -2025,7 +2027,8 @@ public class Camunda7ProcessService<A> implements MigratableProcessService<A> {
    * the command in a transaction of its own.
    *
    * @param call The call of the entry. Its task is the user task's ID (ACT_RU_TASK)
-   * @param bpmnErrorCode The BPMN error code or <code>null</code> to complete
+   * @param bpmnErrorCode The BPMN error code as the application wrote it, or <code>null</code>
+   *        to complete. It is scoped where it is handed to the engine
    * @param tolerateGoneTask Whether a no-longer-existing task is tolerated. Phase two
    *        is at-least-once, so a repeated dispatch finds the task ended by the first one
    * @param beforeExecute Runs after the user task was found and before it is completed
@@ -2074,7 +2077,7 @@ public class Camunda7ProcessService<A> implements MigratableProcessService<A> {
         taskService.complete(taskId);
       } else {
         // routes the workflow through an error boundary event on the user task
-        taskService.handleBpmnError(taskId, bpmnErrorCode);
+        taskService.handleBpmnError(taskId, scopedIdentifier(call.workflowModuleId(), bpmnErrorCode));
       }
     } catch (final RuntimeException e) {
       // somebody suspended the workflow between the query and the command, see signalTask
