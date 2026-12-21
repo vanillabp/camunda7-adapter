@@ -73,6 +73,16 @@
         <artifactId>shrinkwrap-api</artifactId>
         <version>1.2.6</version>
       </dependency>
+      <!-- A security fix which no BOM brings. The tests take the Camunda 7 JSON dataformat,
+           and through com.jayway.jsonpath:json-path it brings json-smart 2.5.0. The Quarkus
+           BOM does not manage json-smart, and Camunda 7.24.0 is the last community release.
+           Remove this pin when the Quarkus BOM manages json-smart, or when the Camunda 7
+           dataformat brings 2.5.2 or later by itself. See decision 73 in DECISIONS.md. -->
+      <dependency>
+        <groupId>net.minidev</groupId>
+        <artifactId>json-smart</artifactId>
+        <version>2.5.2</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 
