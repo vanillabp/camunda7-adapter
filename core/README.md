@@ -5,6 +5,17 @@ which works on every platform. Users find their documentation in
 [this adapter's wiki](https://github.com/vanillabp/camunda7-adapter/wiki).
 The `README.md` at the repository root describes the repository for contributors.
 
+1. [What lives here](#what-lives-here)<br>
+   The classes of the core, and what each of them does.
+2. [Adapter type vs. id](#adapter-type-vs-id)<br>
+   Why the services exist once per adapter id and not once per type.
+3. [Camunda 7 traits reflected here](#camunda-7-traits-reflected-here)<br>
+   How the embedded engine shapes transactions, tenants and business keys.
+4. [What is implemented](#what-is-implemented)<br>
+   The parts of the SPI the core serves, and the one it refuses on purpose.
+5. [Platform version guard](#platform-version-guard)<br>
+   How the adapter checks that it runs with the platform it was built against.
+
 ## What lives here
 
 Plain Java, with **no Spring or Quarkus imports**. This module implements the VanillaBP
