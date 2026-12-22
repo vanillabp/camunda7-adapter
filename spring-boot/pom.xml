@@ -67,7 +67,7 @@
     </dependency>
     <!-- Spring 6 flavour of the embedded engine's Spring integration
          (SpringProcessEngineConfiguration). The spring-* dependencies it declares are
-         'provided', so the Spring Boot 4.1 (Spring Framework 7) baseline is used at
+         'provided', so the Spring Boot 4.2 (Spring Framework 7) baseline is used at
          runtime. The camunda-bpm-spring-boot-starter is deliberately NOT used - it
          targets Spring Boot 3.5.x. -->
     <dependency>

@@ -161,10 +161,24 @@
         <artifactId>test-utils</artifactId>
         <version>${adapter-platform.version}</version>
       </dependency>
+      <!-- The engine needs spring-beans only to read a 'camunda.cfg.xml'. The adapter builds the
+           engine configuration in code and never reads one. So the jar stays out of the core
+           and out of every Quarkus application. It would come at the Spring version the engine
+           was built with, which neither the Quarkus BOM nor anything else here manages. The
+           Spring Boot modules declare spring-beans themselves, at the version of the Spring Boot
+           BOM. The exclusion stands here, so it holds for every module which declares the engine
+           and for every path which brings it along. The tests of the core and of the Quarkus
+           modules run without the jar and prove that the engine does not need it. -->
       <dependency>
         <groupId>org.camunda.bpm</groupId>
         <artifactId>camunda-engine</artifactId>
         <version>${camunda.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-beans</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.camunda.bpm</groupId>

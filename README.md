@@ -13,6 +13,55 @@ If you want to **use** this adapter, read the
 on are explained in the [VanillaBP Wiki](https://github.com/vanillabp/adapter-platform-integration/wiki). This
 `README.md` is for contributors.
 
+1. [Documentation and supported platforms](#documentation-and-supported-platforms)<br>
+   The two platforms, their coverage, and the weekly load run.
+2. [Coordinates](#coordinates)<br>
+   The modules, their artifacts, and the dependency an application adds.
+3. [Configuration](#configuration)<br>
+   The keys of an adapter instance, and how the adapter builds and runs its engine.
+4. [Task processing (execution model)](#task-processing-execution-model)<br>
+   How a BPMN task reaches its `@WorkflowTask` method, and in which transaction.
+5. [Outbound operations: one handler per operation](#outbound-operations-one-handler-per-operation)<br>
+   How everything the adapter sends to the engine is one handler per operation.
+6. [Decision tables](#decision-tables)<br>
+   How the DMN files of a workflow module are deployed together with its BPMN files.
+7. [Keeping workflow modules apart](#keeping-workflow-modules-apart)<br>
+   How tenants or prefixes keep the identifiers of two workflow modules apart.
+8. [Sharing the workflow aggregate](#sharing-the-workflow-aggregate)<br>
+   How the values of the workflow aggregate become process variables.
+9. [What a `@TaskParam` reads here](#what-a-taskparam-reads-here)<br>
+   Where the value of a task parameter comes from on Camunda 7.
+10. [Signals](#signals)<br>
+    How a signal is sent, and when it reaches the engine.
+11. [The start of a workflow, and workflows which ended](#the-start-of-a-workflow-and-workflows-which-ended)<br>
+    How the adapter reports a start and the end of a workflow to the core.
+12. [Versions of a process](#versions-of-a-process)<br>
+    How the adapter finds and reports the version of a running process.
+13. [Camunda's web applications](#camundas-web-applications)<br>
+    The optional module which serves Cockpit, Tasklist and Admin against the adapter's engines.
+14. [Supported Camunda version](#supported-camunda-version)<br>
+    Why the adapter pins Camunda 7.24 and has no release lines.
+15. [Quarkus (JVM mode only!)](#quarkus-jvm-mode-only)<br>
+    What a Quarkus application adds, and why there is no native image.
+16. [Viewing workflows](#viewing-workflows)<br>
+    How the engine answers the questions about definitions, BPMN and history.
+17. [What this adapter says about a value type](#what-this-adapter-says-about-a-value-type)<br>
+    Which Java types come back from a Camunda 7 variable as what they were.
+18. [Decision log](#decision-log)<br>
+    The decisions the code relies on, and how the code cites them.
+19. [Known deviations](#known-deviations)<br>
+    What the adapter does not deliver on Camunda 7, and why.
+20. [Known issues](#known-issues)<br>
+    Why the adapter does not use Camunda's Spring Boot starter.
+21. [Building](#building)<br>
+    What to install first, and the commands which build the repository.
+22. [Test coverage](#test-coverage)<br>
+    The report per platform, and the gate which breaks the build.
+23. [Noteworthy & Contributors](#noteworthy--contributors)<br>
+    Who built VanillaBP, and why.
+24. [License](#license)<br>
+    The license, Apache 2.0.
+
 > **Status: Version 2, in development.** These parts work: BPMN deployment, starting workflows
 > (also the starts the engine does on its own), task processing (`@WorkflowTask`),
 > completing and canceling asynchronous tasks, user tasks, message correlation, signals, the
@@ -393,7 +442,7 @@ nothing is due.
 The `spring-boot` module builds the engine(s) itself from
 `org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration`. That class ships with
 `org.camunda.bpm:camunda-engine-spring-6`. Its Spring dependencies are `provided`, so
-the application's Spring Boot 4.1 / Spring Framework 7 is used. On purpose, the
+the application's Spring Boot 4.2 / Spring Framework 7 is used. On purpose, the
 `camunda-bpm-spring-boot-starter` is **not** used (see
 [Known issues](#known-issues)). The engine of each configured adapter id:
 
@@ -2168,8 +2217,8 @@ is only read for the startup check about older versions, and nobody can change i
 
 ## Known issues
 
-- **`camunda-bpm-spring-boot-starter:7.24.0` is incompatible with the Spring Boot 4.1
-  baseline.** VanillaBP Version 2 builds on Spring Boot 4.1.0. The Camunda 7.24
+- **`camunda-bpm-spring-boot-starter:7.24.0` is incompatible with the Spring Boot 4.2
+  baseline.** VanillaBP Version 2 builds on Spring Boot 4.2. The Camunda 7.24
   Spring Boot starter targets Spring Boot **3.5.5** (`version.spring-boot` in
   `org.camunda.bpm:camunda-parent:7.24.0`). Its auto-configuration is compiled against
   Spring Boot 3.x APIs which moved or were removed in Spring Boot 4. So the

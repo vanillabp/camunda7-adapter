@@ -27,7 +27,7 @@ import io.vanillabp.loadharness.record.LoadRecord;
  *
  * <pre>
  * --bpms-engine-baseline 7.24.0 --bpms-engine-candidate 7.24.0
- * --bpms-database "H2 2.4.240 in memory"
+ * --bpms-database "H2 2.5.252 in memory"
  * </pre>
  *
  * The exit code is the one of {@link CompareRuns}.
