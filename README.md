@@ -442,7 +442,7 @@ nothing is due.
 The `spring-boot` module builds the engine(s) itself from
 `org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration`. That class ships with
 `org.camunda.bpm:camunda-engine-spring-6`. Its Spring dependencies are `provided`, so
-the application's Spring Boot 4.1 / Spring Framework 7 is used. On purpose, the
+the application's Spring Boot 4.2 / Spring Framework 7 is used. On purpose, the
 `camunda-bpm-spring-boot-starter` is **not** used (see
 [Known issues](#known-issues)). The engine of each configured adapter id:
 
@@ -2217,8 +2217,8 @@ is only read for the startup check about older versions, and nobody can change i
 
 ## Known issues
 
-- **`camunda-bpm-spring-boot-starter:7.24.0` is incompatible with the Spring Boot 4.1
-  baseline.** VanillaBP Version 2 builds on Spring Boot 4.1.0. The Camunda 7.24
+- **`camunda-bpm-spring-boot-starter:7.24.0` is incompatible with the Spring Boot 4.2
+  baseline.** VanillaBP Version 2 builds on Spring Boot 4.2. The Camunda 7.24
   Spring Boot starter targets Spring Boot **3.5.5** (`version.spring-boot` in
   `org.camunda.bpm:camunda-parent:7.24.0`). Its auto-configuration is compiled against
   Spring Boot 3.x APIs which moved or were removed in Spring Boot 4. So the
