@@ -2,16 +2,25 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
+  <!-- The Spring Boot parent, not the report aggregator: it imports the Spring Boot BOM. Without
+       it, this module resolves the libraries of the modules it reports on at other versions than
+       those modules build with. See decision 73 in the repository's DECISIONS.md. -->
   <parent>
     <groupId>io.vanillabp</groupId>
-    <artifactId>camunda7-adapter-test-coverage-report</artifactId>
+    <artifactId>camunda7-adapter-spring-boot-parent</artifactId>
     <version>2.0.2-SNAPSHOT</version>
+    <relativePath>../../spring-boot-parent/pom.xml</relativePath>
   </parent>
 
   <artifactId>camunda7-adapter-spring-boot-report</artifactId>
   <packaging>pom</packaging>
   <name>VanillaBP Camunda 7 adapter - Test coverage report - Spring Boot</name>
   <description>Aggregated test coverage of the Camunda 7 adapter's platform-neutral core and its Spring Boot integration.</description>
+
+  <properties>
+    <!-- nothing here goes to Maven Central, see the deploy plugin below -->
+    <central.publishing.excluded>camunda7-adapter-spring-boot-report</central.publishing.excluded>
+  </properties>
 
   <dependencies>
     <dependency>
