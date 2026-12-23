@@ -821,7 +821,8 @@ public abstract class AbstractNestedExpressionsIT {
     return runtimeService
         .createIncidentQuery()
         .processInstanceId(workflow.getProcessInstanceId())
-        .activityId(activityId)
+        // the element which failed, not the event in front of it whose job ran it
+        .failedActivityId(activityId)
         .list()
         .stream()
         .map(incident -> ExprEvaluator.oneLine(incident.getIncidentMessage()))

@@ -771,10 +771,26 @@ database of its own. There the engine creates and upgrades its schema as usual.
 task as *Expression* `${myTaskDefinition}` (or *Delegate expression*). The
 expression text names the method's task definition, which defaults to the method
 name. At deployment the adapter checks that every BPMN task of a process has a
-`@WorkflowTask` method, with guiding messages. It also forces `asyncBefore`/`asyncAfter`
-onto service-like tasks.
-So every task runs in its own job transaction, and the embedded engine behaves like a
-remote BPMS.
+`@WorkflowTask` method, with guiding messages. It also decides where the transactions of the
+process begin and end. So every task runs in its own job transaction, and the embedded engine
+behaves like a remote BPMS.
+
+`Camunda7AsyncBpmnParseListener` does that with `asyncBefore` and `asyncAfter`, for every element,
+and the boundaries are those of version 1:
+
+- Service, send, business rule and script tasks get both flags. So does a message throw or message
+  end event which has an implementation, because it runs code of the application as well.
+- User and receive tasks get `asyncAfter`.
+- Start events, catch events, boundary events, gateways, plain and manual tasks, subprocesses and
+  call activities get none, and a flag of the model is taken away. There are two exceptions. The
+  message start event of an event subprocess gets `asyncBefore`. A subprocess, a call activity or a
+  multi-instance body with an error boundary event gets `asyncAfter`.
+- Other throw and end events and the body of a multi-instance activity stay as modelled.
+
+One INFO line per process names the flags which were taken away.
+[The decision](./DECISIONS.pending/transaction-boundaries-of-version-1.md) has the measured table
+and says where this differs from version 1. `Camunda7TransactionBoundariesTest` holds every row of
+it on a real engine.
 
 All of that applies only to a process which a `@WorkflowService` class of this application
 claims. The parse listener runs for every model the engine parses. So it asks

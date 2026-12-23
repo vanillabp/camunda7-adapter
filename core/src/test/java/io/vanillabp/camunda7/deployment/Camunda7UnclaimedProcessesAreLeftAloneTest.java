@@ -59,8 +59,9 @@ public class Camunda7UnclaimedProcessesAreLeftAloneTest {
   private static final String ADAPTER_ID = "c7";
 
   /**
-   * One process with a start event, a service task, a user task which asks for a transaction
-   * boundary before itself, and an end. The adapter would change all of that.
+   * One process with a start event, a service task, a user task and a gateway which both ask for a
+   * transaction boundary before themselves, an event which throws a message, and an end. The
+   * adapter would change all of that.
    */
   private static String process(
       final String id) {
@@ -72,7 +73,13 @@ public class Camunda7UnclaimedProcessesAreLeftAloneTest {
             <bpmn:serviceTask id="Work_%1$s" camunda:expression="${work%1$s}" />
             <bpmn:sequenceFlow id="Flow_2_%1$s" sourceRef="Work_%1$s" targetRef="Approve_%1$s" />
             <bpmn:userTask id="Approve_%1$s" camunda:formKey="approve%1$s" camunda:asyncBefore="true" />
-            <bpmn:sequenceFlow id="Flow_3_%1$s" sourceRef="Approve_%1$s" targetRef="End_%1$s" />
+            <bpmn:sequenceFlow id="Flow_3_%1$s" sourceRef="Approve_%1$s" targetRef="Decide_%1$s" />
+            <bpmn:exclusiveGateway id="Decide_%1$s" camunda:asyncBefore="true" />
+            <bpmn:sequenceFlow id="Flow_4_%1$s" sourceRef="Decide_%1$s" targetRef="Notify_%1$s" />
+            <bpmn:intermediateThrowEvent id="Notify_%1$s">
+              <bpmn:messageEventDefinition id="Definition_%1$s" camunda:expression="${notify%1$s}" />
+            </bpmn:intermediateThrowEvent>
+            <bpmn:sequenceFlow id="Flow_5_%1$s" sourceRef="Notify_%1$s" targetRef="End_%1$s" />
             <bpmn:endEvent id="End_%1$s" />
           </bpmn:process>
         """
@@ -223,6 +230,11 @@ public class Camunda7UnclaimedProcessesAreLeftAloneTest {
     assertTrue(userTask.isAsyncAfter());
     assertTrue(hasTheUserTaskListener(userTask));
 
+    assertFalse(activity("Claimed", "Decide_Claimed").isAsyncBefore(), "a gateway only routes");
+    final var notification = activity("Claimed", "Notify_Claimed");
+    assertTrue(notification.isAsyncBefore(), "an event which throws a message is like a service task");
+    assertTrue(notification.isAsyncAfter());
+
     assertTrue(
         activity("Claimed", "Start_Claimed")
             .getListeners(ExecutionListener.EVENTNAME_START)
@@ -265,6 +277,13 @@ public class Camunda7UnclaimedProcessesAreLeftAloneTest {
     assertTrue(userTask.isAsyncBefore(), "the flag the modeller wrote stays");
     assertFalse(userTask.isAsyncAfter(), "and no flag is added");
     assertFalse(hasTheUserTaskListener(userTask), "no user task listener");
+
+    assertTrue(activity(processId, "Decide_"
+        + processId).isAsyncBefore(), "the flag of the gateway stays as well");
+    final var notification = activity(processId, "Notify_"
+        + processId);
+    assertFalse(notification.isAsyncBefore(), "and the message event gets none");
+    assertFalse(notification.isAsyncAfter());
 
     assertFalse(
         activity(processId, "Start_"

@@ -197,9 +197,7 @@ public class Camunda7CalledProcessWithItsOwnAggregateIT {
   @DisplayName("A called process which gets the caller's business key is refused, and the caller gets an incident")
   public void handingTheBusinessKeyOverIsRefused() throws Exception {
 
-    final var refusal = theRefusedStartOf(
-        () -> keyCallerWorkflowService.startWorkflow().getId(),
-        "Activity_CallWithKey");
+    final var refusal = theRefusedStartOf(() -> keyCallerWorkflowService.startWorkflow().getId());
 
     // measured on 2026-12-19 against the embedded engine of this build
     assertTrue(refusal.contains("is refused"), refusal);
@@ -212,9 +210,7 @@ public class Camunda7CalledProcessWithItsOwnAggregateIT {
   @DisplayName("A called process which gets the caller's id as a variable is refused as well")
   public void handingTheIdOverAsAVariableIsRefused() throws Exception {
 
-    final var refusal = theRefusedStartOf(
-        () -> idCallerWorkflowService.startWorkflow().getId(),
-        "Activity_CallWithId");
+    final var refusal = theRefusedStartOf(() -> idCallerWorkflowService.startWorkflow().getId());
 
     // measured on 2026-12-19 against the embedded engine of this build. The caller shares no
     // attribute, and its id is a variable all the same. The start method of the called
@@ -233,8 +229,7 @@ public class Camunda7CalledProcessWithItsOwnAggregateIT {
    * @return The message of the incident
    */
   private String theRefusedStartOf(
-      final Supplier<Long> startTheCaller,
-      final String callActivityId) throws InterruptedException {
+      final Supplier<Long> startTheCaller) throws InterruptedException {
 
     final var childrenBefore = childRepository.count();
     final var callerId = transactionTemplate.execute(status -> startTheCaller.get());
@@ -249,7 +244,7 @@ public class Camunda7CalledProcessWithItsOwnAggregateIT {
         .createIncidentQuery()
         .processInstanceId(callerInstance.getId())
         .singleResult();
-    assertEquals(callActivityId, incident.getActivityId());
+    assertEquals("Event_Job", incident.getActivityId(), "the job in front of the call activity failed");
     assertEquals(childrenBefore, childRepository.count(), "no aggregate was built for the called process");
     assertEquals(
         0,

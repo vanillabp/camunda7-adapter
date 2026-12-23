@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_ExprConditions" targetNamespace="http://bpmn.io/schema/bpmn">
+  <!-- An event without a trigger starts every branch, with a job of its own. So a branch which fails
+       does not take the start of the workflow down. The adapter leaves the flags of such an event
+       alone. It would take them away from the gateway, the catch event or the subprocess itself. -->
   <bpmn:process id="ExprConditions" isExecutable="true">
     <bpmn:startEvent id="EC_Start"><bpmn:outgoing>EC_f0</bpmn:outgoing></bpmn:startEvent>
     <bpmn:sequenceFlow id="EC_f0" sourceRef="EC_Start" targetRef="EC_Fork" />
@@ -15,9 +18,14 @@
       <bpmn:outgoing>EC_fork_C20</bpmn:outgoing>
       <bpmn:outgoing>EC_fork_C21</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:sequenceFlow id="EC_fork_park" sourceRef="EC_Fork" targetRef="EC_Park" />
-    <bpmn:intermediateCatchEvent id="EC_Park" camunda:asyncBefore="true">
+    <bpmn:sequenceFlow id="EC_fork_park" sourceRef="EC_Fork" targetRef="EC_Park_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Park_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_park</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_park_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_park_job" sourceRef="EC_Park_Job" targetRef="EC_Park" />
+    <bpmn:intermediateCatchEvent id="EC_Park">
+      <bpmn:incoming>EC_fork_park_job</bpmn:incoming>
       <bpmn:outgoing>EC_fpark</bpmn:outgoing>
       <bpmn:timerEventDefinition>
         <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT1H</bpmn:timeDuration>
@@ -25,9 +33,14 @@
     </bpmn:intermediateCatchEvent>
     <bpmn:sequenceFlow id="EC_fpark" sourceRef="EC_Park" targetRef="EC_ParkEnd" />
     <bpmn:endEvent id="EC_ParkEnd"><bpmn:incoming>EC_fpark</bpmn:incoming></bpmn:endEvent>
-    <bpmn:sequenceFlow id="EC_fork_C01" sourceRef="EC_Fork" targetRef="EC_Gw_C01" />
-    <bpmn:exclusiveGateway id="EC_Gw_C01" camunda:asyncBefore="true" default="EC_no_C01">
+    <bpmn:sequenceFlow id="EC_fork_C01" sourceRef="EC_Fork" targetRef="EC_Gw_C01_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Gw_C01_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_C01</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_C01_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_C01_job" sourceRef="EC_Gw_C01_Job" targetRef="EC_Gw_C01" />
+    <bpmn:exclusiveGateway id="EC_Gw_C01" default="EC_no_C01">
+      <bpmn:incoming>EC_fork_C01_job</bpmn:incoming>
       <bpmn:outgoing>EC_yes_C01</bpmn:outgoing>
       <bpmn:outgoing>EC_no_C01</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -37,9 +50,14 @@
     <bpmn:sequenceFlow id="EC_no_C01" sourceRef="EC_Gw_C01" targetRef="EC_False_C01" />
     <bpmn:endEvent id="EC_True_C01"><bpmn:incoming>EC_yes_C01</bpmn:incoming></bpmn:endEvent>
     <bpmn:endEvent id="EC_False_C01"><bpmn:incoming>EC_no_C01</bpmn:incoming></bpmn:endEvent>
-    <bpmn:sequenceFlow id="EC_fork_C02" sourceRef="EC_Fork" targetRef="EC_Gw_C02" />
-    <bpmn:exclusiveGateway id="EC_Gw_C02" camunda:asyncBefore="true" default="EC_no_C02">
+    <bpmn:sequenceFlow id="EC_fork_C02" sourceRef="EC_Fork" targetRef="EC_Gw_C02_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Gw_C02_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_C02</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_C02_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_C02_job" sourceRef="EC_Gw_C02_Job" targetRef="EC_Gw_C02" />
+    <bpmn:exclusiveGateway id="EC_Gw_C02" default="EC_no_C02">
+      <bpmn:incoming>EC_fork_C02_job</bpmn:incoming>
       <bpmn:outgoing>EC_yes_C02</bpmn:outgoing>
       <bpmn:outgoing>EC_no_C02</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -49,9 +67,14 @@
     <bpmn:sequenceFlow id="EC_no_C02" sourceRef="EC_Gw_C02" targetRef="EC_False_C02" />
     <bpmn:endEvent id="EC_True_C02"><bpmn:incoming>EC_yes_C02</bpmn:incoming></bpmn:endEvent>
     <bpmn:endEvent id="EC_False_C02"><bpmn:incoming>EC_no_C02</bpmn:incoming></bpmn:endEvent>
-    <bpmn:sequenceFlow id="EC_fork_C07" sourceRef="EC_Fork" targetRef="EC_Gw_C07" />
-    <bpmn:exclusiveGateway id="EC_Gw_C07" camunda:asyncBefore="true" default="EC_no_C07">
+    <bpmn:sequenceFlow id="EC_fork_C07" sourceRef="EC_Fork" targetRef="EC_Gw_C07_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Gw_C07_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_C07</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_C07_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_C07_job" sourceRef="EC_Gw_C07_Job" targetRef="EC_Gw_C07" />
+    <bpmn:exclusiveGateway id="EC_Gw_C07" default="EC_no_C07">
+      <bpmn:incoming>EC_fork_C07_job</bpmn:incoming>
       <bpmn:outgoing>EC_yes_C07</bpmn:outgoing>
       <bpmn:outgoing>EC_no_C07</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -61,9 +84,14 @@
     <bpmn:sequenceFlow id="EC_no_C07" sourceRef="EC_Gw_C07" targetRef="EC_False_C07" />
     <bpmn:endEvent id="EC_True_C07"><bpmn:incoming>EC_yes_C07</bpmn:incoming></bpmn:endEvent>
     <bpmn:endEvent id="EC_False_C07"><bpmn:incoming>EC_no_C07</bpmn:incoming></bpmn:endEvent>
-    <bpmn:sequenceFlow id="EC_fork_C08" sourceRef="EC_Fork" targetRef="EC_Gw_C08" />
-    <bpmn:exclusiveGateway id="EC_Gw_C08" camunda:asyncBefore="true" default="EC_no_C08">
+    <bpmn:sequenceFlow id="EC_fork_C08" sourceRef="EC_Fork" targetRef="EC_Gw_C08_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Gw_C08_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_C08</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_C08_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_C08_job" sourceRef="EC_Gw_C08_Job" targetRef="EC_Gw_C08" />
+    <bpmn:exclusiveGateway id="EC_Gw_C08" default="EC_no_C08">
+      <bpmn:incoming>EC_fork_C08_job</bpmn:incoming>
       <bpmn:outgoing>EC_yes_C08</bpmn:outgoing>
       <bpmn:outgoing>EC_no_C08</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -73,9 +101,14 @@
     <bpmn:sequenceFlow id="EC_no_C08" sourceRef="EC_Gw_C08" targetRef="EC_False_C08" />
     <bpmn:endEvent id="EC_True_C08"><bpmn:incoming>EC_yes_C08</bpmn:incoming></bpmn:endEvent>
     <bpmn:endEvent id="EC_False_C08"><bpmn:incoming>EC_no_C08</bpmn:incoming></bpmn:endEvent>
-    <bpmn:sequenceFlow id="EC_fork_C10" sourceRef="EC_Fork" targetRef="EC_Gw_C10" />
-    <bpmn:exclusiveGateway id="EC_Gw_C10" camunda:asyncBefore="true" default="EC_no_C10">
+    <bpmn:sequenceFlow id="EC_fork_C10" sourceRef="EC_Fork" targetRef="EC_Gw_C10_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Gw_C10_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_C10</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_C10_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_C10_job" sourceRef="EC_Gw_C10_Job" targetRef="EC_Gw_C10" />
+    <bpmn:exclusiveGateway id="EC_Gw_C10" default="EC_no_C10">
+      <bpmn:incoming>EC_fork_C10_job</bpmn:incoming>
       <bpmn:outgoing>EC_yes_C10</bpmn:outgoing>
       <bpmn:outgoing>EC_no_C10</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -85,9 +118,14 @@
     <bpmn:sequenceFlow id="EC_no_C10" sourceRef="EC_Gw_C10" targetRef="EC_False_C10" />
     <bpmn:endEvent id="EC_True_C10"><bpmn:incoming>EC_yes_C10</bpmn:incoming></bpmn:endEvent>
     <bpmn:endEvent id="EC_False_C10"><bpmn:incoming>EC_no_C10</bpmn:incoming></bpmn:endEvent>
-    <bpmn:sequenceFlow id="EC_fork_C19" sourceRef="EC_Fork" targetRef="EC_Gw_C19" />
-    <bpmn:exclusiveGateway id="EC_Gw_C19" camunda:asyncBefore="true">
+    <bpmn:sequenceFlow id="EC_fork_C19" sourceRef="EC_Fork" targetRef="EC_Gw_C19_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Gw_C19_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_C19</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_C19_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_C19_job" sourceRef="EC_Gw_C19_Job" targetRef="EC_Gw_C19" />
+    <bpmn:exclusiveGateway id="EC_Gw_C19">
+      <bpmn:incoming>EC_fork_C19_job</bpmn:incoming>
       <bpmn:outgoing>EC_yes_C19</bpmn:outgoing>
       <bpmn:outgoing>EC_never_C19</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -99,9 +137,14 @@
     </bpmn:sequenceFlow>
     <bpmn:endEvent id="EC_True_C19"><bpmn:incoming>EC_yes_C19</bpmn:incoming></bpmn:endEvent>
     <bpmn:endEvent id="EC_Never_C19"><bpmn:incoming>EC_never_C19</bpmn:incoming></bpmn:endEvent>
-    <bpmn:sequenceFlow id="EC_fork_C20" sourceRef="EC_Fork" targetRef="EC_Gw_C20" />
-    <bpmn:exclusiveGateway id="EC_Gw_C20" camunda:asyncBefore="true">
+    <bpmn:sequenceFlow id="EC_fork_C20" sourceRef="EC_Fork" targetRef="EC_Gw_C20_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Gw_C20_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_C20</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_C20_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_C20_job" sourceRef="EC_Gw_C20_Job" targetRef="EC_Gw_C20" />
+    <bpmn:exclusiveGateway id="EC_Gw_C20">
+      <bpmn:incoming>EC_fork_C20_job</bpmn:incoming>
       <bpmn:outgoing>EC_yes_C20</bpmn:outgoing>
       <bpmn:outgoing>EC_never_C20</bpmn:outgoing>
     </bpmn:exclusiveGateway>
@@ -113,9 +156,14 @@
     </bpmn:sequenceFlow>
     <bpmn:endEvent id="EC_True_C20"><bpmn:incoming>EC_yes_C20</bpmn:incoming></bpmn:endEvent>
     <bpmn:endEvent id="EC_Never_C20"><bpmn:incoming>EC_never_C20</bpmn:incoming></bpmn:endEvent>
-    <bpmn:sequenceFlow id="EC_fork_C21" sourceRef="EC_Fork" targetRef="EC_Gw_C21" />
-    <bpmn:exclusiveGateway id="EC_Gw_C21" camunda:asyncBefore="true" default="EC_no_C21">
+    <bpmn:sequenceFlow id="EC_fork_C21" sourceRef="EC_Fork" targetRef="EC_Gw_C21_Job" />
+    <bpmn:intermediateThrowEvent id="EC_Gw_C21_Job" camunda:asyncBefore="true">
       <bpmn:incoming>EC_fork_C21</bpmn:incoming>
+      <bpmn:outgoing>EC_fork_C21_job</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="EC_fork_C21_job" sourceRef="EC_Gw_C21_Job" targetRef="EC_Gw_C21" />
+    <bpmn:exclusiveGateway id="EC_Gw_C21" default="EC_no_C21">
+      <bpmn:incoming>EC_fork_C21_job</bpmn:incoming>
       <bpmn:outgoing>EC_yes_C21</bpmn:outgoing>
       <bpmn:outgoing>EC_no_C21</bpmn:outgoing>
     </bpmn:exclusiveGateway>

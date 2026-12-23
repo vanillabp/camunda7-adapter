@@ -3,7 +3,7 @@
   <bpmn:process id="ExprEventSubQuiet" isExecutable="true">
     <bpmn:startEvent id="EQ_Start"><bpmn:outgoing>EQ_f1</bpmn:outgoing></bpmn:startEvent>
     <bpmn:sequenceFlow id="EQ_f1" sourceRef="EQ_Start" targetRef="EQ_Park" />
-    <bpmn:intermediateCatchEvent id="EQ_Park" camunda:asyncBefore="true">
+    <bpmn:intermediateCatchEvent id="EQ_Park">
       <bpmn:incoming>EQ_f1</bpmn:incoming>
       <bpmn:outgoing>EQ_f2</bpmn:outgoing>
       <bpmn:timerEventDefinition>
