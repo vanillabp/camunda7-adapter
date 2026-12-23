@@ -1321,7 +1321,7 @@ Camunda manages and whose external form reference no method names. So three adap
 different things about one situation. Closing that is either one more story for that adapter or the
 report in the core described above. Whoever takes it should start from this entry.
 
-`Camunda7UnservedUserTasksTest` holds the message, the element without a form key, both keys a
+Camunda7UnservedUserTasksTest holds the message, the element without a form key, both keys a
 method may be wired by, the silence about an unclaimed process, and that the line is an INFO.
 
 ### 37. The expressions of a model are reported for the model being deployed, not for the versions the engine still holds
@@ -1485,10 +1485,10 @@ what it means for this engine.
 **User tasks.** Decision 36 let a user task without a method pass and named it once at INFO. It was
 based on a wrong reading of version 1, which it said never spoke about such a task. But version 1
 did: `TaskWiringBpmnParseListener.parseUserTask` (1.5.0) made every user task a connectable, and
-`Camunda7TaskWiring.wireTask` called `super.wireTask(connectable, false, ...)`. So the boot ended
+Camunda7TaskWiring.wireTask called `super.wireTask(connectable, false, ...)`. So the boot ended
 with "No public method annotated with @WorkflowTask is matching task". Version 2 now does the same.
 It offers the property for a user task which a task list works off on purpose. The INFO line and
-`Camunda7UnservedUserTasks` are gone. The adapter still hands a user task over with `optional` set.
+Camunda7UnservedUserTasks are gone. The adapter still hands a user task over with `optional` set.
 Now this only says "user task": the core asks for no method in a version the engine only still
 holds.
 
@@ -1923,7 +1923,7 @@ for. `MessageTimeToLiveResolutionTest` holds the four levels and the refusal of 
 **Where it is cited.**
 
 - javadoc of `Camunda7ProcessService` (class, `checkCorrelation`, `correlateMessage`) and of
-  `Camunda7MessageTimeToLiveResolver`
+  Camunda7MessageTimeToLiveResolver
 - `README.md`, section "A message which comes before the workflow waits for it"
 - wiki pages `Configuration` and `Transactional-behavior`
 - the Operaton adapter and, through the sync, the CIB seven adapter carry the same entry
