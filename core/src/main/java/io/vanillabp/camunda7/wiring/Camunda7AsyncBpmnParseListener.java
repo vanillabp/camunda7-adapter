@@ -1,19 +1,41 @@
 package io.vanillabp.camunda7.wiring;
 
+import org.camunda.bpm.engine.ActivityTypes;
+import org.camunda.bpm.engine.impl.bpmn.helper.BpmnProperties;
 import org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener;
 import org.camunda.bpm.engine.impl.pvm.process.ActivityImpl;
 import org.camunda.bpm.engine.impl.pvm.process.ScopeImpl;
 import org.camunda.bpm.engine.impl.util.xml.Element;
 
 /**
- * Makes the transaction boundaries of the embedded engine work like those of a remote BPMS, as
- * in Version 1. Service-like tasks get <code>asyncBefore</code> AND <code>asyncAfter</code>.
- * So every task runs in its own job transaction, and the transaction ends when the task
- * completes. Running several service tasks in one transaction is an anti-pattern. Its scope
- * would depend on the engine and surprise people. And a late failure would roll back tasks
- * which had already completed. Wait-state tasks (user and receive tasks) only get
- * <code>asyncAfter</code>. This happens at parse time. The deployed BPMN XML stays as it is,
- * only the parsed process definition carries the flags.
+ * Decides where a transaction of a workflow begins and ends, so nobody has to model it. The
+ * boundaries are the ones version 1 set. This happens at parse time. The deployed BPMN XML stays
+ * as it is, only the parsed process definition carries the flags.
+ * <p>
+ * <strong>What runs code of the application</strong> gets <code>asyncBefore</code> AND
+ * <code>asyncAfter</code>: service, send, business rule and script tasks, and a message throw or
+ * message end event which has an implementation. So each of them runs in its own job transaction,
+ * and the transaction ends when the element completes. Running several of them in one transaction
+ * is an anti-pattern. Its scope would depend on the engine and surprise people. And a late
+ * failure would roll back work which had already completed, and would run it again.
+ * <p>
+ * <strong>User and receive tasks</strong> only get <code>asyncAfter</code>. They wait, so the
+ * transaction before them ends anyway.
+ * <p>
+ * <strong>Everything which only routes or waits</strong> has no flag, also where the model asks
+ * for one: start events, gateways, plain and manual tasks, subprocesses, call activities, catch
+ * events and boundary events. The flags of their neighbours are enough. There are two exceptions:
+ * the message start event of an event subprocess gets <code>asyncBefore</code>, and an activity
+ * with an error boundary event gets <code>asyncAfter</code>.
+ * <p>
+ * <strong>As modelled</strong> stay the throw and end events without an implementation, and the
+ * body of a multi-instance activity. Version 1 left them alone as well.
+ * <p>
+ * The table with every element, and the places which differ from version 1, are in
+ * {@code DECISIONS.pending/transaction-boundaries-of-version-1.md}.
+ * <p>
+ * Each callback below decides for one element. A callback of the engine for an event definition
+ * comes before the one of the event itself, so only the callback of the event is used.
  * <p>
  * Decision 5 in the repository's DECISIONS.md says why this adapter changes the model it deploys
  * at all, and what limits each change.
@@ -28,6 +50,40 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
 
   private static final org.slf4j.Logger log = org.slf4j.LoggerFactory
       .getLogger(Camunda7AsyncBpmnParseListener.class);
+
+  /**
+   * The types the engine gives to a message event which has an implementation. A message event
+   * without one gets another type and throws nothing, so the type alone tells the two apart.
+   */
+  private static final java.util.Set<String> MESSAGE_EVENTS_WITH_AN_IMPLEMENTATION = java.util.Set
+      .of(ActivityTypes.INTERMEDIATE_EVENT_MESSAGE_THROW, ActivityTypes.END_EVENT_MESSAGE);
+
+  /**
+   * The tasks which run code of the application or a decision of it.
+   */
+  private static final java.util.Set<String> SERVICE_LIKE_TASKS = java.util.Set
+      .of(
+          ActivityTypes.TASK_SERVICE,
+          ActivityTypes.TASK_SEND_TASK,
+          ActivityTypes.TASK_BUSINESS_RULE,
+          ActivityTypes.TASK_SCRIPT);
+
+  /**
+   * The two flags the model asked for at one element.
+   */
+  private record ModelledFlags(
+                               boolean asyncBefore,
+                               boolean asyncAfter) {
+  }
+
+  /**
+   * What the models being parsed right now asked for, by element id. This listener replaces the
+   * flags, so afterwards nothing else knows them. {@link #parseProcess} is the last callback of a
+   * process. It takes the entry out and reports it. A parse which fails never gets there, and
+   * then the weak key lets the entry go.
+   */
+  private final java.util.Map<Object, java.util.Map<String, ModelledFlags>> flagsOfModelsBeingParsed = java.util.Collections
+      .synchronizedMap(new java.util.WeakHashMap<>());
 
   /**
    * Delivers CANCELED lifecycle events to the handlers which subscribe to them. It is attached
@@ -109,6 +165,7 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
     if (!theApplicationClaims(processDefinition)) {
       return;
     }
+    reportTheFlagsWhichWereTakenAway(processDefinition);
     attachCancellationToElementsCarryingAServedListener(processDefinition);
     if ((workflowEndedListener == null) || (workflowEndedHandlerExists == null)) {
       return;
@@ -240,12 +297,26 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
       final ScopeImpl scope,
       final ActivityImpl activity) {
 
-    if ((bpmsInitiatedStartListenerFactory == null) || !theApplicationClaims(scope)) {
+    if (!theApplicationClaims(scope)) {
       return;
     }
     // a start event of an event subprocess fires inside a workflow which is already
     // running and already has its aggregate. So nothing has to be built for it
     if (!Camunda7StartEvents.startsTheWorkflow(scope)) {
+      // the message which arrives here is delivered once the engine wrote the job. What the
+      // event subprocess does then has a transaction of its own
+      setFlags(
+          activity,
+          ActivityTypes.START_EVENT_MESSAGE.equals(typeOf(activity)),
+          false);
+      return;
+    }
+    // no flag, also not at a message start event, where version 1 set 'asyncBefore'. The
+    // listener below has to run in the command which creates the instance. It names the workflow
+    // and builds its aggregate, or refuses the start, and whoever starts the workflow has to be
+    // told about a refusal. A job in between would answer "started" first
+    setFlags(activity, false, false);
+    if (bpmsInitiatedStartListenerFactory == null) {
       return;
     }
     // EVERY start event of the process carries the listener, the plain one included. What a
@@ -259,11 +330,92 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
 
   }
 
+  private static String typeOf(
+      final ActivityImpl activity) {
+
+    return activity.getProperties().get(BpmnProperties.TYPE);
+
+  }
+
+  /**
+   * Sets both flags of an element and remembers what the model asked for.
+   * <p>
+   * A job made for one of these flags is exclusive: the engine runs no second one of the same
+   * workflow next to it. Where the model has the flag itself, the engine keeps the job the model
+   * describes. So a modelled <code>exclusive="false"</code> stays.
+   *
+   * @param activity The element
+   * @param asyncBefore Whether a transaction begins before the element
+   * @param asyncAfter Whether the transaction of the element ends after it
+   */
+  private void setFlags(
+      final ActivityImpl activity,
+      final boolean asyncBefore,
+      final boolean asyncAfter) {
+
+    if (activity.isAsyncBefore() || activity.isAsyncAfter()) {
+      flagsOfModelsBeingParsed
+          .computeIfAbsent(
+              activity.getProcessDefinition(),
+              processDefinition -> new java.util.LinkedHashMap<>())
+          // an element with an error boundary event is decided about twice. Only the first time
+          // it still has the flags of the model
+          .putIfAbsent(
+              activity.getActivityId(),
+              new ModelledFlags(activity.isAsyncBefore(), activity.isAsyncAfter()));
+    }
+    activity.setAsyncBefore(asyncBefore, true);
+    activity.setAsyncAfter(asyncAfter, true);
+
+  }
+
+  /**
+   * Says which flags of the model do not count. A modeller sets such a flag for a reason and
+   * would otherwise look for the job it does not create. It is INFO and not WARN: the model is
+   * fine, and nobody has to do anything.
+   * <p>
+   * It is said while the engine reads the model, and so also for a version it still holds. The
+   * flags are taken away there as well, and workflows which wait in that version go on without
+   * them.
+   *
+   * @param processDefinition The parsed process
+   */
+  private void reportTheFlagsWhichWereTakenAway(
+      final org.camunda.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity processDefinition) {
+
+    final var modelled = flagsOfModelsBeingParsed.remove(processDefinition);
+    if (modelled == null) {
+      return;
+    }
+    final var takenAway = new java.util.LinkedList<String>();
+    modelled.forEach((
+        elementId,
+        flags) -> {
+      final var activity = processDefinition.findActivity(elementId);
+      if (flags.asyncBefore() && !activity.isAsyncBefore()) {
+        takenAway.add("asyncBefore of '%s'".formatted(elementId));
+      }
+      if (flags.asyncAfter() && !activity.isAsyncAfter()) {
+        takenAway.add("asyncAfter of '%s'".formatted(elementId));
+      }
+    });
+    if (takenAway.isEmpty()) {
+      return;
+    }
+    log.info(
+        "Camunda7: VanillaBP decides where the transactions of BPMN process '{}' (tenant '{}') begin "
+            + "and end, so these flags of the model do not count: {}. You can remove them from the "
+            + "model.",
+        processDefinition.getKey(),
+        processDefinition.getTenantId(),
+        String.join(", ", takenAway));
+
+  }
+
   private void asyncBeforeAndAfter(
       final ActivityImpl activity) {
 
-    activity.setAsyncBefore(true, true);
-    activity.setAsyncAfter(true, true);
+    setFlags(activity, true, true);
     activity.addListener(
         org.camunda.bpm.engine.delegate.ExecutionListener.EVENTNAME_END,
         cancellationListener);
@@ -273,8 +425,51 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
   private void asyncAfterOnly(
       final ActivityImpl activity) {
 
-    activity.setAsyncBefore(false);
-    activity.setAsyncAfter(true, true);
+    setFlags(activity, false, true);
+
+  }
+
+  private void noBoundaryOfItsOwn(
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    if (theApplicationClaims(scope)) {
+      setFlags(activity, false, false);
+    }
+
+  }
+
+  /**
+   * An event which throws a message runs code of the application like a service task does. So a
+   * failure of what follows must not send the message again.
+   */
+  private void ownTransactionForAMessageWithAnImplementation(
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    if (theApplicationClaims(scope) && MESSAGE_EVENTS_WITH_AN_IMPLEMENTATION.contains(typeOf(activity))) {
+      setFlags(activity, true, true);
+    }
+
+  }
+
+  @Override
+  public void parseIntermediateThrowEvent(
+      final Element intermediateEventElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    ownTransactionForAMessageWithAnImplementation(scope, activity);
+
+  }
+
+  @Override
+  public void parseEndEvent(
+      final Element endEventElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    ownTransactionForAMessageWithAnImplementation(scope, activity);
 
   }
 
@@ -358,6 +553,138 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
 
     if (theApplicationClaims(scope)) {
       asyncAfterOnly(activity);
+    }
+
+  }
+
+  @Override
+  public void parseIntermediateCatchEvent(
+      final Element intermediateEventElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseBoundaryEvent(
+      final Element boundaryEventElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseExclusiveGateway(
+      final Element exclusiveGatewayElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseInclusiveGateway(
+      final Element inclusiveGatewayElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseParallelGateway(
+      final Element parallelGatewayElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseEventBasedGateway(
+      final Element eventBasedGatewayElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseTask(
+      final Element taskElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseManualTask(
+      final Element manualTaskElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseSubProcess(
+      final Element subProcessElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseTransaction(
+      final Element transactionElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  @Override
+  public void parseCallActivity(
+      final Element callActivityElement,
+      final ScopeImpl scope,
+      final ActivityImpl activity) {
+
+    noBoundaryOfItsOwn(scope, activity);
+
+  }
+
+  /**
+   * An activity with an error boundary event ends its transaction, except for a service-like
+   * task, which ends it anyway.
+   * <p>
+   * The engine hands over the activity the event is attached to, or the body of a multi-instance
+   * activity. Version 1 took it for the event. So it also took <code>asyncBefore</code> away from
+   * a service task with such an event. That is not repeated here. Without the flag the method of
+   * the task would run in the transaction of whatever came before it.
+   */
+  @Override
+  public void parseBoundaryErrorEventDefinition(
+      final Element errorEventDefinitionElement,
+      final boolean interrupting,
+      final ActivityImpl activityWithTheEvent,
+      final ActivityImpl boundaryEvent) {
+
+    if (theApplicationClaims(activityWithTheEvent) && !SERVICE_LIKE_TASKS.contains(typeOf(activityWithTheEvent))) {
+      asyncAfterOnly(activityWithTheEvent);
     }
 
   }

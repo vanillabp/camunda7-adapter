@@ -179,9 +179,21 @@
       <bpmn:incoming>MX_f5</bpmn:incoming>
       <bpmn:outgoing>MX_f6</bpmn:outgoing>
     </bpmn:receiveTask>
-    <bpmn:sequenceFlow id="MX_f6" sourceRef="MX_Receive" targetRef="MX_End" />
-    <bpmn:endEvent id="MX_End">
+    <bpmn:sequenceFlow id="MX_f6" sourceRef="MX_Receive" targetRef="MX_Notify" />
+    <bpmn:intermediateThrowEvent id="MX_Notify">
       <bpmn:incoming>MX_f6</bpmn:incoming>
+      <bpmn:outgoing>MX_f7</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MX_NotifyDef" camunda:class="io.vanillabp.camunda7.it.NotifyByMessage" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="MX_f7" sourceRef="MX_Notify" targetRef="MX_Decide" />
+    <!-- the flag has no effect: the adapter takes it away -->
+    <bpmn:exclusiveGateway id="MX_Decide" camunda:asyncBefore="true">
+      <bpmn:incoming>MX_f7</bpmn:incoming>
+      <bpmn:outgoing>MX_f8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="MX_f8" sourceRef="MX_Decide" targetRef="MX_End" />
+    <bpmn:endEvent id="MX_End">
+      <bpmn:incoming>MX_f8</bpmn:incoming>
     </bpmn:endEvent>
   </bpmn:process>
   <bpmn:process id="UserTaskProcess" isExecutable="true">

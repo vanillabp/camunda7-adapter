@@ -31,6 +31,9 @@ and for the [Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/bl
      ([details](#a-renamed-bpmn-process-no-longer-needs-its-old-model-deployed)).
    - Answering a message and completing or canceling a task run after your commit now
      ([details](#what-the-outbox-costs-where-version-1-used-your-transaction)).
+   - The adapter sets the transaction boundaries on fewer elements in 2.0 than version 1 did. From
+     2.1 on they are those of version 1
+     ([details](#which-elements-have-a-transaction-of-their-own)).
    - A task of a suspended workflow throws an exception of the SPI
      ([details](#a-task-of-a-suspended-workflow-raises-an-exception-of-the-spi)).
    - The wakeup job executor needs an index on `ACT_RU_JOB` before you switch it on
@@ -414,6 +417,47 @@ engine's own work. Now four dispatch threads carry them. The pool itself is the 
 
 The boot warns if `max-pool-size` is larger than the pool of the engine's datasource. Each job
 holds one connection while it runs, so the threads above that size would wait for a connection.
+
+### Which elements have a transaction of their own
+
+Version 1 decided about `asyncBefore` and `asyncAfter` for nearly every element of your model.
+**Version 2.0** decides only for service, send, business rule, script, user and receive tasks. All
+other elements stay as you modelled them. **From 2.1 on** the boundaries are those of version 1
+again, except for what the end of this section names.
+
+If you go to 2.0, look at these places of your models:
+
+- **An event which throws a message and has an implementation**, as an intermediate event or as an
+  end event. In 2.0 it shares its transaction with the elements behind it. If one of them fails, the
+  event runs again and may send the message twice. Set `asyncBefore` and `asyncAfter` on the event.
+- **A flag you set yourself** on a gateway, a start event, a catch event, a boundary event, a
+  subprocess, a call activity, or a plain or manual task. Version 1 took it away without a word, and
+  in 2.0 it counts. Remove it, unless you want what it does.
+- **A subprocess, a call activity or a multi-instance activity with an error boundary event.**
+  Version 1 ended the transaction behind it. Set `asyncAfter` if you rely on that.
+- **The message start event of an event subprocess.** Version 1 set `asyncBefore`.
+
+If you go to 2.1 or later, you do not need any of that. The adapter sets these flags itself, and it
+takes away the ones of the second point. Flags you set for 2.0 do no harm. One INFO line per process
+names the flags which were taken away. The new boundaries also hold for workflows which already run.
+A workflow which waits in such a place goes on.
+
+One thing can surprise you when a flag is taken away. Say the first element of your process is a
+gateway with `asyncBefore`, and its condition fails. In 2.0 the workflow exists and has an incident.
+From 2.1 on the failure belongs to the start of the workflow. So there is no workflow, and the start
+stays in the outbox. If you want a boundary in such a place, put an intermediate throw event without
+a trigger there and set the flag on it. The adapter leaves the flags of such an event alone.
+
+Three things stay different from version 1, in 2.0 and later:
+
+- The message start event of a process gets no `asyncBefore`. Your workflow starts after your commit
+  anyway.
+- A service task with an error boundary event keeps its `asyncBefore`. Version 1 took it away by
+  mistake.
+- A business rule task which calls a decision gets both flags. Version 1 left it as modelled.
+
+The property `use-bpmn-async-definitions` of version 1 does not exist any more. With it, version 1
+used the flags of your model everywhere. No property of version 2 does that.
 
 ### A task of a suspended workflow raises an exception of the SPI
 

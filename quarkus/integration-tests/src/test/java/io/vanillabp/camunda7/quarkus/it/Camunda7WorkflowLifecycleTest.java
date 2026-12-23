@@ -370,7 +370,7 @@ public class Camunda7WorkflowLifecycleTest {
   }
 
   @Test
-  @DisplayName("The parse listener forces the asynchronous continuations onto the task types it has to")
+  @DisplayName("The parse listener forces the asynchronous continuations onto the elements which need them")
   public void theParseListenerForcesAsyncContinuations() {
 
     final var taskProcess = strings("introspect/engine/async-flags/TaskProcess");
@@ -378,7 +378,7 @@ public class Camunda7WorkflowLifecycleTest {
         + taskProcess);
 
     final var mixed = strings("introspect/engine/async-flags/MixedProcess");
-    for (final var activity : List.of("MX_Send", "MX_Rule", "MX_Script")) {
+    for (final var activity : List.of("MX_Send", "MX_Rule", "MX_Script", "MX_Notify")) {
       assertTrue(mixed.contains(activity
           + "|true|true"), activity
               + " in "
@@ -394,6 +394,10 @@ public class Camunda7WorkflowLifecycleTest {
               + " needs asyncAfter, in "
               + mixed);
     }
+    assertTrue(
+        mixed.contains("MX_Decide|false|false"),
+        "the flag of the model is taken away from a gateway, in "
+            + mixed);
 
   }
 

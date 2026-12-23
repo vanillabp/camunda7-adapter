@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- One element of every type, nearly all of them with both flags. The elements are not
+     connected, because only what the parser makes of each one matters. The test also reads this
+     file with the flags taken out. An event based gateway may not have an 'asyncAfter', the
+     engine refuses it. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:message id="Message_Any" name="any-message" />
+  <bpmn:signal id="Signal_Any" name="any-signal" />
+  <bpmn:error id="Error_Any" name="any-error" errorCode="any-error" />
+  <bpmn:escalation id="Escalation_Any" name="any-escalation" escalationCode="any-escalation" />
+  <bpmn:process id="EveryElement" isExecutable="true">
+    <!-- start events of the process -->
+    <bpmn:startEvent id="Start_Plain" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:startEvent id="Start_Message" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_1" messageRef="Message_Any" />
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Start_Signal" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:signalEventDefinition id="Def_2" signalRef="Signal_Any" />
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Start_Conditional" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:conditionalEventDefinition id="Def_3">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">${done}</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:startEvent>
+
+    <!-- tasks -->
+    <bpmn:serviceTask id="Task_Service" camunda:delegateExpression="${work}" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:sendTask id="Task_Send" camunda:delegateExpression="${work}" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:businessRuleTask id="Task_Rule" camunda:delegateExpression="${work}" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:businessRuleTask id="Task_Decision" camunda:decisionRef="someDecision" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:scriptTask id="Task_Script" scriptFormat="javascript" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:script>1</bpmn:script>
+    </bpmn:scriptTask>
+    <bpmn:userTask id="Task_User" camunda:formKey="form" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:receiveTask id="Task_Receive" messageRef="Message_Any" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:task id="Task_Plain" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:manualTask id="Task_Manual" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+
+    <!-- what holds other elements -->
+    <bpmn:subProcess id="Sub" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="Start_InSub" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    </bpmn:subProcess>
+    <bpmn:callActivity id="Call" calledElement="Other" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:transaction id="Transaction" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="Start_InTransaction" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+      <bpmn:endEvent id="End_Cancel" camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:cancelEventDefinition id="Def_4" />
+      </bpmn:endEvent>
+    </bpmn:transaction>
+    <bpmn:boundaryEvent id="Boundary_Cancel" attachedToRef="Transaction" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:cancelEventDefinition id="Def_5" />
+    </bpmn:boundaryEvent>
+
+    <!-- multi-instance activities -->
+    <bpmn:serviceTask id="Multi_Service" camunda:delegateExpression="${work}" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:multiInstanceLoopCharacteristics camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:loopCardinality>2</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:callActivity id="Multi_Call" calledElement="Other" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:multiInstanceLoopCharacteristics camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:loopCardinality>2</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:callActivity>
+
+    <!-- gateways -->
+    <bpmn:exclusiveGateway id="Gateway_Exclusive" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:inclusiveGateway id="Gateway_Inclusive" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:parallelGateway id="Gateway_Parallel" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:eventBasedGateway id="Gateway_EventBased" camunda:asyncBefore="true" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Gateway_Exclusive" targetRef="End_Plain" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Gateway_EventBased" targetRef="Catch_MessageAfterGateway" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Gateway_EventBased" targetRef="Catch_Timer" />
+
+    <!-- catch events -->
+    <bpmn:intermediateCatchEvent id="Catch_Message" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_6" messageRef="Message_Any" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Catch_Signal" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:signalEventDefinition id="Def_7" signalRef="Signal_Any" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Catch_Timer" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:timerEventDefinition id="Def_8">
+        <bpmn:timeDuration>PT1H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Catch_Conditional" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:conditionalEventDefinition id="Def_9">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">${done}</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Catch_MessageAfterGateway" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_10" messageRef="Message_Any" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Catch_Link" name="here" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:linkEventDefinition id="Def_11" name="here" />
+    </bpmn:intermediateCatchEvent>
+
+    <!-- throw events -->
+    <bpmn:intermediateThrowEvent id="Throw_Plain" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:intermediateThrowEvent id="Throw_Message" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_12" messageRef="Message_Any" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="Throw_Signal" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:signalEventDefinition id="Def_13" signalRef="Signal_Any" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="Throw_Escalation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:escalationEventDefinition id="Def_14" escalationRef="Escalation_Any" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="Throw_Compensation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:compensateEventDefinition id="Def_15" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="Throw_MessageWithAnImplementation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_16" messageRef="Message_Any" camunda:delegateExpression="${work}" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="Throw_MessageWithATopic" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_17" messageRef="Message_Any" camunda:type="external" camunda:topic="mail" />
+    </bpmn:intermediateThrowEvent>
+
+    <!-- end events -->
+    <bpmn:endEvent id="End_Plain" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:endEvent id="End_Message" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_18" messageRef="Message_Any" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Signal" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:signalEventDefinition id="Def_19" signalRef="Signal_Any" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Escalation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:escalationEventDefinition id="Def_20" escalationRef="Escalation_Any" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Compensation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:compensateEventDefinition id="Def_21" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Error" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:errorEventDefinition id="Def_22" errorRef="Error_Any" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Terminate" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:terminateEventDefinition id="Def_23" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_MessageWithAnImplementation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_24" messageRef="Message_Any" camunda:delegateExpression="${work}" />
+    </bpmn:endEvent>
+
+    <!-- boundary events, each on an activity of its own -->
+    <bpmn:userTask id="With_Message" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_Message" attachedToRef="With_Message" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:messageEventDefinition id="Def_25" messageRef="Message_Any" />
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="With_Signal" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_Signal" attachedToRef="With_Signal" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:signalEventDefinition id="Def_26" signalRef="Signal_Any" />
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="With_Timer" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_Timer" attachedToRef="With_Timer" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:timerEventDefinition id="Def_27">
+        <bpmn:timeDuration>PT1H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="With_Conditional" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_Conditional" attachedToRef="With_Conditional" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:conditionalEventDefinition id="Def_28">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">${done}</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="With_Escalation" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_Escalation" attachedToRef="With_Escalation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:escalationEventDefinition id="Def_29" escalationRef="Escalation_Any" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="With_Compensation" camunda:delegateExpression="${work}" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_Compensation" attachedToRef="With_Compensation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:compensateEventDefinition id="Def_30" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Handler_Compensation" isForCompensation="true" camunda:delegateExpression="${work}" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+
+    <!-- error boundary events: here the activity they are attached to matters -->
+    <bpmn:serviceTask id="ErrorAt_Service" camunda:delegateExpression="${work}" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_ErrorAtService" attachedToRef="ErrorAt_Service" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:errorEventDefinition id="Def_31" errorRef="Error_Any" />
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="ErrorAt_User" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_ErrorAtUser" attachedToRef="ErrorAt_User" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:errorEventDefinition id="Def_32" errorRef="Error_Any" />
+    </bpmn:boundaryEvent>
+    <bpmn:callActivity id="ErrorAt_Call" calledElement="Other" camunda:asyncBefore="true" camunda:asyncAfter="true" />
+    <bpmn:boundaryEvent id="Boundary_ErrorAtCall" attachedToRef="ErrorAt_Call" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:errorEventDefinition id="Def_33" errorRef="Error_Any" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="ErrorAt_MultiService" camunda:delegateExpression="${work}" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:multiInstanceLoopCharacteristics camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:loopCardinality>2</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="Boundary_ErrorAtMultiService" attachedToRef="ErrorAt_MultiService" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:errorEventDefinition id="Def_34" errorRef="Error_Any" />
+    </bpmn:boundaryEvent>
+    <bpmn:subProcess id="ErrorAt_Sub" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="Start_InErrorAtSub" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="Boundary_ErrorAtSub" attachedToRef="ErrorAt_Sub" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:errorEventDefinition id="Def_35" errorRef="Error_Any" />
+    </bpmn:boundaryEvent>
+
+    <!-- event subprocesses -->
+    <bpmn:subProcess id="EventSub_Message" triggeredByEvent="true" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="EventSubStart_Message" camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:messageEventDefinition id="Def_36" messageRef="Message_Any" />
+      </bpmn:startEvent>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="EventSub_Signal" triggeredByEvent="true" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="EventSubStart_Signal" camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:signalEventDefinition id="Def_37" signalRef="Signal_Any" />
+      </bpmn:startEvent>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="EventSub_Timer" triggeredByEvent="true" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="EventSubStart_Timer" camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:timerEventDefinition id="Def_38">
+          <bpmn:timeDuration>PT1H</bpmn:timeDuration>
+        </bpmn:timerEventDefinition>
+      </bpmn:startEvent>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="EventSub_Conditional" triggeredByEvent="true" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="EventSubStart_Conditional" camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:conditionalEventDefinition id="Def_39">
+          <bpmn:condition xsi:type="bpmn:tFormalExpression">${done}</bpmn:condition>
+        </bpmn:conditionalEventDefinition>
+      </bpmn:startEvent>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="EventSub_Escalation" triggeredByEvent="true" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="EventSubStart_Escalation" camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:escalationEventDefinition id="Def_40" escalationRef="Escalation_Any" />
+      </bpmn:startEvent>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="EventSub_Error" triggeredByEvent="true" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:startEvent id="EventSubStart_Error" camunda:asyncBefore="true" camunda:asyncAfter="true">
+        <bpmn:errorEventDefinition id="Def_41" errorRef="Error_Any" />
+      </bpmn:startEvent>
+    </bpmn:subProcess>
+    <bpmn:association id="Association_1" associationDirection="One" sourceRef="Boundary_Compensation" targetRef="Handler_Compensation" />
+  </bpmn:process>
+  <bpmn:process id="StartedByATimer" isExecutable="true">
+    <bpmn:startEvent id="Start_Timer" camunda:asyncBefore="true" camunda:asyncAfter="true">
+      <bpmn:timerEventDefinition id="Def_42">
+        <bpmn:timeDuration>PT1H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_MessageEvent" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:message id="Message_Customer" name="CustomerInformed" />
+  <bpmn:process id="MessageEventProcess" isExecutable="true">
+    <bpmn:startEvent id="ME_Start" />
+    <bpmn:sequenceFlow id="ME_f1" sourceRef="ME_Start" targetRef="ME_Prepare" />
+    <bpmn:serviceTask id="ME_Prepare" camunda:expression="${prepareTheMessage}" />
+    <bpmn:sequenceFlow id="ME_f2" sourceRef="ME_Prepare" targetRef="ME_Inform" />
+    <bpmn:intermediateThrowEvent id="ME_Inform">
+      <bpmn:messageEventDefinition id="ME_InformDef" messageRef="Message_Customer" camunda:delegateExpression="${informedCustomers}" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="ME_f3" sourceRef="ME_Inform" targetRef="ME_Decide" />
+    <!-- fails the first time. No task stands between it and the message -->
+    <bpmn:exclusiveGateway id="ME_Decide" default="ME_f5" />
+    <bpmn:sequenceFlow id="ME_f5" sourceRef="ME_Decide" targetRef="ME_OtherEnd" />
+    <bpmn:endEvent id="ME_OtherEnd" />
+    <bpmn:sequenceFlow id="ME_f4" sourceRef="ME_Decide" targetRef="ME_End">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${informedCustomers.failTheFirstQuestion()}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="ME_End" />
+  </bpmn:process>
+</bpmn:definitions>

@@ -4,15 +4,19 @@
                   id="Definitions_CalledOwnIdCaller"
                   targetNamespace="http://bpmn.io/schema/bpmn">
   <!-- hands every variable, the id of its aggregate among them, to a process which has a
-       workflow aggregate of its own. The call activity is asynchronous, so a refused start
-       becomes an incident of this job -->
+       workflow aggregate of its own. The event in front of the call activity has a job, so
+       a refused start becomes an incident of that job -->
   <bpmn:process id="CalledOwnIdCallerProcess" isExecutable="true">
     <bpmn:startEvent id="Event_Start">
-      <bpmn:outgoing>Flow_ToCall</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToJob</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:sequenceFlow id="Flow_ToCall" sourceRef="Event_Start" targetRef="Activity_CallWithId" />
-    <bpmn:callActivity id="Activity_CallWithId" calledElement="CalledOwnChildProcess"
-                       camunda:asyncBefore="true">
+    <bpmn:sequenceFlow id="Flow_ToJob" sourceRef="Event_Start" targetRef="Event_Job" />
+    <bpmn:intermediateThrowEvent id="Event_Job" camunda:asyncBefore="true">
+      <bpmn:incoming>Flow_ToJob</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToCall</bpmn:outgoing>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="Flow_ToCall" sourceRef="Event_Job" targetRef="Activity_CallWithId" />
+    <bpmn:callActivity id="Activity_CallWithId" calledElement="CalledOwnChildProcess">
       <bpmn:extensionElements>
         <camunda:in variables="all" />
       </bpmn:extensionElements>

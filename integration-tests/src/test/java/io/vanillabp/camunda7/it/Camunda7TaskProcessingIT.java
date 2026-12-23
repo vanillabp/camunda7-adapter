@@ -1,6 +1,7 @@
 package io.vanillabp.camunda7.it;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -560,8 +561,8 @@ public class Camunda7TaskProcessingIT {
   }
 
   @Test
-  @DisplayName("Send/business-rule/script/user/receive tasks get their async flags at parse time")
-  public void mixedTaskTypesGetAsyncFlags() {
+  @DisplayName("Every kind of element gets its async flags at parse time")
+  public void mixedElementsGetAsyncFlags() {
 
     final var definition = processEngine
         .getRepositoryService()
@@ -575,7 +576,7 @@ public class Camunda7TaskProcessingIT {
         .getRepositoryService()
         .getProcessDefinition(definition.getId()));
 
-    for (final var activityId : List.of("MX_Send", "MX_Rule", "MX_Script")) {
+    for (final var activityId : List.of("MX_Send", "MX_Rule", "MX_Script", "MX_Notify")) {
       final var activity = parsed.findActivity(activityId);
       assertTrue(activity.isAsyncBefore(), activityId
           + " asyncBefore");
@@ -587,6 +588,9 @@ public class Camunda7TaskProcessingIT {
       assertTrue(activity.isAsyncAfter(), activityId
           + " asyncAfter");
     }
+    final var gateway = parsed.findActivity("MX_Decide");
+    assertFalse(gateway.isAsyncBefore(), "the flag of the model is taken away from a gateway");
+    assertFalse(gateway.isAsyncAfter(), "and none is set");
 
   }
 
