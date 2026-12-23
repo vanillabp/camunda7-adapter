@@ -471,10 +471,14 @@ of the event and give it the same expression. Behind a send task which replaces 
 plain end event. This does not help workflows which are already running. They stay on the model they
 were started with. In 2.0 they stop with an incident once they reach the event.
 
-**From 2.1 on** the events work as in version 1, and you change nothing. Running workflows go on as
-well. A method with `@TaskId`, a `TaskException`, `cancelTask` and `@TaskEvent` work at both events.
-As in version 1, the expression of such an event needs a method. If a bean of yours or something else
-serves the event on purpose, write this line:
+**From 2.1 on** the events work as in version 1. If you come from version 1 and a method serves the
+event, you change nothing. Running workflows go on as well. A method with `@TaskId`, a
+`TaskException`, `cancelTask` and `@TaskEvent` work at both events.
+
+As in version 1, the expression of such an event needs a method. Version 2.0 did not ask for one, and
+on Spring Boot the expression could name a bean of yours. So if you come from 2.0 with a bean at such
+an event, the start ends until you add this line. It is the same line for anything else which serves
+the event on purpose:
 
 ```properties
 vanillabp.workflow-modules.<module>.workflows.<process>.tasks.<event-id>.implemented-externally=true

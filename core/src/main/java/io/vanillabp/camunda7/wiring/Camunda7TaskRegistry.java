@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.camunda.bpm.model.bpmn.BpmnModelInstance;
 
@@ -964,10 +965,7 @@ public class Camunda7TaskRegistry {
         final String currentElementId,
         final String propertyName) {
 
-      final var byName = connectables
-          .stream()
-          .filter(connectable -> connectable.appliesByName(propertyName))
-          .toList();
+      final var byName = namedInAnExpression(propertyName).toList();
       if (!byName.isEmpty()) {
         return byName
             .stream()
@@ -992,9 +990,28 @@ public class Camunda7TaskRegistry {
     public boolean isTaskDefinitionName(
         final String propertyName) {
 
+      return namedInAnExpression(propertyName)
+          .findAny()
+          .isPresent();
+
+    }
+
+    /**
+     * The tasks and listeners an expression means by this name. A user task is never one of
+     * them. Its task definition is a form key, and the engine does not evaluate a form key as a
+     * name. If it were chosen here, it would hide a listener or a service task which has the
+     * same text in an expression. A user task is still found by its element.
+     *
+     * @param propertyName The EL name
+     * @return The connectables, in the order of the model
+     */
+    private Stream<Camunda7TaskConnectable> namedInAnExpression(
+        final String propertyName) {
+
       return connectables
           .stream()
-          .anyMatch(connectable -> connectable.appliesByName(propertyName));
+          .filter(connectable -> connectable.type() != Camunda7TaskConnectable.Type.USER_TASK)
+          .filter(connectable -> connectable.appliesByName(propertyName));
 
     }
 

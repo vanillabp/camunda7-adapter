@@ -28,8 +28,10 @@ import io.vanillabp.spi.service.WorkflowTask;
         @BpmnProcess(bpmnProcessId = "MessageEventOpenProcess"), @BpmnProcess(
             bpmnProcessId = "MessageEventErrorProcess"), @BpmnProcess(
                 bpmnProcessId = "MessageEventUncaughtProcess"), @BpmnProcess(
-                    bpmnProcessId = "MessageEventCancelProcess"), @BpmnProcess(
-                        bpmnProcessId = "MessageEventRoundsProcess")
+                    bpmnProcessId = "MessageEventUncaughtAtTheEndProcess"), @BpmnProcess(
+                        bpmnProcessId = "MessageEventLostAtTheEndProcess"), @BpmnProcess(
+                            bpmnProcessId = "MessageEventCancelProcess"), @BpmnProcess(
+                                bpmnProcessId = "MessageEventRoundsProcess")
     })
 public class MessageEventWorkflowService {
 
@@ -79,6 +81,7 @@ public class MessageEventWorkflowService {
       final MessageEventAggregate aggregate) {
 
     aggregate.appendResult("informed");
+    customers.connect();
     customers.send();
 
   }

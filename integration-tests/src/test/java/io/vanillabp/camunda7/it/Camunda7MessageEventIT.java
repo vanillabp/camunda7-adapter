@@ -48,6 +48,7 @@ public class Camunda7MessageEventIT {
 
       assertEquals("informed|goodbye", results(application, id));
       final var customers = application.getBean(InformedCustomers.class);
+      assertEquals(2, customers.connectionsTried(), "the throw event failed once and was repeated");
       assertEquals(1, customers.messagesSent(), "the gateway behind the first message was repeated alone");
       assertEquals(2, customers.goodbyesTried(), "the end event failed once and was repeated on its own");
     }
@@ -98,11 +99,32 @@ public class Camunda7MessageEventIT {
   }
 
   @Test
-  @DisplayName("An error nobody catches ends the workflow, as at a service task")
-  public void anErrorNobodyCatchesEndsTheWorkflow() throws Exception {
+  @DisplayName("cancelTask at an open end event reaches an event subprocess")
+  public void anOpenEndEventIsCanceledByTheApplication() throws Exception {
 
-    try (var application = boot("uncaught", "by-adapter")) {
-      final var id = start(application, "MessageEventUncaughtProcess");
+    try (var application = boot("lost-at-the-end", "by-adapter")) {
+      final var id = start(application, "MessageEventLostAtTheEndProcess");
+
+      awaitResults(application, id, "created");
+      assertEquals(List.of("MEL_Open"), whereItWaits(application, id));
+      work(application, id, application.getBean(MessageEventWorkflowService.class)::messageLost);
+
+      awaitTheEnd(application, id);
+      assertEquals("created|canceled|handled", results(application, id));
+    }
+
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "MessageEventUncaughtProcess", "MessageEventUncaughtAtTheEndProcess"
+  })
+  @DisplayName("An error nobody catches ends the workflow, as at a service task")
+  public void anErrorNobodyCatchesEndsTheWorkflow(
+      final String bpmnProcessId) throws Exception {
+
+    try (var application = boot(bpmnProcessId, "by-adapter")) {
+      final var id = start(application, bpmnProcessId);
 
       awaitTheEnd(application, id);
 

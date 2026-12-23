@@ -28,15 +28,15 @@ task. Version 1 accepted a topic on both.
 
 #### What works at an event
 
-Tested on engine 7.24.0 at both events. Two rows were tested at the throw event only, and they say so:
+Tested on engine 7.24.0, each row at both events:
 
 |        What a method does        |                                       At the event                                        |
 |----------------------------------|-------------------------------------------------------------------------------------------|
 | returns                          | the workflow goes on, or ends at an end event                                             |
 | throws a technical exception     | the job is repeated, and only this event with it                                          |
 | throws a `TaskException`         | the subprocess around the event catches it, or an event subprocess                        |
-| ... and nothing catches it       | the workflow ends, as at a service task (throw event)                                     |
-| declares `@TaskId`               | the event stays open until `completeTask`, or `cancelTask` (throw event)                  |
+| ... and nothing catches it       | the workflow ends, as at a service task                                                   |
+| declares `@TaskId`               | the event stays open until `completeTask` or `cancelTask`                                 |
 | asks for `@TaskEvent` `CANCELED` | it hears it when the open event is taken away                                             |
 | reads a multi-instance round     | it gets the round of the subprocesses around the event. An event cannot be multi-instance |
 | reads a `@TaskParam`             | it gets the value of the input mapping of the event                                       |
@@ -68,6 +68,11 @@ did not run, and nothing said so. This was wrong for service tasks before, too. 
 workflow stands at decides between tasks of the same name. A name which is evaluated anywhere else
 still means the first task of that name.
 
+A user task does not take part in the lookup by name. Its task definition is a form key, and no
+expression ever means a form key. It used to take part, and it was only dropped after the lookup had
+chosen it. A listener of a user task with the name of its form key was not found then, and the engine
+could not resolve its expression.
+
 #### A version the engine still holds loses only the event
 
 The tasks of a held version are read while its workflows run. If a service task has a topic or an
@@ -81,5 +86,5 @@ gives a model no task at all where the reading is refused. For service tasks tha
 `Camunda7MessageEventWiringTest` holds what the start reads and says. `Camunda7MessageEventIT` holds
 the table above on Spring Boot, with a tenant and with `use-prefix`, and a bean at a marked event.
 `Camunda7TasksOfTheOwnVersionTest` holds the
-lookup by name. `Camunda7WorkflowLifecycleTest` runs both events on Quarkus. `Camunda7UpgradeFromVersionOneIT` runs a
+lookup by name, and `Camunda7ListenerNamedLikeAFormKeyTest` runs the form key on an engine. `Camunda7WorkflowLifecycleTest` runs both events on Quarkus. `Camunda7UpgradeFromVersionOneIT` runs a
 workflow which version 1 started through both events.

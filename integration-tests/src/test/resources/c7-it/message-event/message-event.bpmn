@@ -92,6 +92,31 @@
     <bpmn:sequenceFlow id="MEU_f1" sourceRef="MEU_Start" targetRef="MEU_Refused" />
     <bpmn:sequenceFlow id="MEU_f2" sourceRef="MEU_Refused" targetRef="MEU_End" />
   </bpmn:process>
+  <!-- nothing catches the error, and the process ends at the event anyway -->
+  <bpmn:process id="MessageEventUncaughtAtTheEndProcess" isExecutable="true">
+    <bpmn:startEvent id="MEUE_Start" />
+    <bpmn:endEvent id="MEUE_Refused">
+      <bpmn:messageEventDefinition id="MEUE_Refused_Def" messageRef="Message_Customer" camunda:expression="${refuseTheMessage}" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="MEUE_f1" sourceRef="MEUE_Start" targetRef="MEUE_Refused" />
+  </bpmn:process>
+  <!-- cancelTask at an open end event -->
+  <bpmn:process id="MessageEventLostAtTheEndProcess" isExecutable="true">
+    <bpmn:startEvent id="MEL_Start" />
+    <bpmn:endEvent id="MEL_Open">
+      <bpmn:messageEventDefinition id="MEL_Open_Def" messageRef="Message_Customer" camunda:delegateExpression="${waitForTheReceipt}" />
+    </bpmn:endEvent>
+    <bpmn:subProcess id="MEL_Lost" triggeredByEvent="true">
+      <bpmn:startEvent id="MEL_LostStart">
+        <bpmn:errorEventDefinition id="MEL_LostStart_Def" errorRef="Error_Lost" />
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="MEL_Handled" camunda:expression="${lostMessageHandled}" />
+      <bpmn:endEvent id="MEL_LostEnd" />
+      <bpmn:sequenceFlow id="MEL_f11" sourceRef="MEL_LostStart" targetRef="MEL_Handled" />
+      <bpmn:sequenceFlow id="MEL_f12" sourceRef="MEL_Handled" targetRef="MEL_LostEnd" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="MEL_f1" sourceRef="MEL_Start" targetRef="MEL_Open" />
+  </bpmn:process>
   <!-- two open events are canceled together with the subprocess around them -->
   <bpmn:process id="MessageEventCancelProcess" isExecutable="true">
     <bpmn:startEvent id="MEC_Start" />

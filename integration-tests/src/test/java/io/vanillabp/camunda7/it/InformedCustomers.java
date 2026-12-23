@@ -24,6 +24,8 @@ public class InformedCustomers implements JavaDelegate {
 
   private final AtomicInteger messagesSent = new AtomicInteger();
 
+  private final AtomicInteger connectionsTried = new AtomicInteger();
+
   private final AtomicInteger goodbyesTried = new AtomicInteger();
 
   private final AtomicBoolean asked = new AtomicBoolean();
@@ -50,6 +52,23 @@ public class InformedCustomers implements JavaDelegate {
 
   /**
    * Fails the first time, like a mail server which is down for a moment.
+   */
+  public void connect() {
+
+    if (connectionsTried.incrementAndGet() == 1) {
+      throw new IllegalStateException("fails once, on purpose");
+    }
+
+  }
+
+  public int connectionsTried() {
+
+    return connectionsTried.get();
+
+  }
+
+  /**
+   * Fails the first time as well, so the last message has a failure of its own.
    */
   public void sayGoodbye() {
 

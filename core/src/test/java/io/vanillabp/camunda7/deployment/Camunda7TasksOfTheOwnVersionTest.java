@@ -129,6 +129,29 @@ public class Camunda7TasksOfTheOwnVersionTest {
   }
 
   @Test
+  @DisplayName("A form key is no name of an expression, and a user task is still found by its element")
+  public void aFormKeyIsNoNameOfAnExpression() {
+
+    final var tasks = new Camunda7TaskRegistry.TasksOfAModel(
+        List
+            .of(
+                new Camunda7TaskConnectable(
+                    MODULE, PROCESS, "Activity_check", "checkCredit", Camunda7TaskConnectable.Type.EXPRESSION),
+                new Camunda7TaskConnectable(
+                    MODULE, PROCESS, "Activity_review", "approved", Camunda7TaskConnectable.Type.USER_TASK)));
+
+    assertFalse(
+        tasks.isTaskDefinitionName("approved"),
+        "an attribute of that name, read at the service task, must not run the method of the service task");
+    assertEquals("Activity_review", tasks.resolve("Activity_review", null).orElseThrow().elementId());
+    assertEquals(
+        Camunda7TaskConnectable.Type.USER_TASK,
+        tasks.resolve("Activity_review", "approved").orElseThrow().type(),
+        "nothing but the user task sits at that element");
+
+  }
+
+  @Test
   @DisplayName("The model of a definition is read once, when a workflow of it first asks")
   public void theModelOfADefinitionIsReadOnce() {
 
