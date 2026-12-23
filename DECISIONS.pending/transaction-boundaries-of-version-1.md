@@ -2,8 +2,9 @@
 
 The maintainer decided on 2026-12-23: a process which the application claims has the transaction
 boundaries of version 1 on every element, and no property switches that. The details are the
-agent's: how it was measured, the four places where version 2 differs, the log line, and what
-happens to `camunda:exclusive`. The entry gets its number when it moves into `DECISIONS.md`.
+agent's: how it was measured, the places where version 2 differs, the log line, and what happens to
+`camunda:exclusive`. The maintainer confirmed the four differences on the same day: three elements
+and `camunda:exclusive`. The entry gets its number when it moves into `DECISIONS.md`.
 
 #### What was wrong
 
