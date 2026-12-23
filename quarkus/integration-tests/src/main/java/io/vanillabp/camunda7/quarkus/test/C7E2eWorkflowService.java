@@ -37,7 +37,9 @@ import jakarta.inject.Inject;
                                     bpmnProcessId = "RollbackOnlyProcess"), @BpmnProcess(
                                         bpmnProcessId = "SignalCatchProcess"), @BpmnProcess(
                                             bpmnProcessId = "VersionedProcess"), @BpmnProcess(
-                                                bpmnProcessId = "TtlProcess")
+                                                bpmnProcessId = "TtlProcess"), @BpmnProcess(
+                                                    bpmnProcessId = "MessageEventProcess"), @BpmnProcess(
+                                                        bpmnProcessId = "MessageEndEventProcess")
     })
 public class C7E2eWorkflowService {
 

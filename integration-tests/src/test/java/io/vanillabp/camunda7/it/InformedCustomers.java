@@ -9,21 +9,34 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * Sends the message of <code>MessageEventProcess</code> and answers the gateway behind it. The
- * messages are only counted. No transaction can take back a message which was sent, and none takes
- * back this counter.
+ * Counts the messages which went out, and answers the gateway of
+ * <code>MessageEventProcess</code>. No transaction can take back a message which was sent, and
+ * none takes back this counter.
+ * <p>
+ * It is also a delegate. <code>MessageEventBeanProcess</code> names it at its event instead of a
+ * <code>&#64;WorkflowTask</code> method.
  */
 @Component
-@Profile("message-event")
+@Profile({
+    "message-event", "message-event-bean"
+})
 public class InformedCustomers implements JavaDelegate {
 
   private final AtomicInteger messagesSent = new AtomicInteger();
+
+  private final AtomicInteger goodbyesTried = new AtomicInteger();
 
   private final AtomicBoolean asked = new AtomicBoolean();
 
   @Override
   public void execute(
       final DelegateExecution execution) {
+
+    send();
+
+  }
+
+  public void send() {
 
     messagesSent.incrementAndGet();
 
@@ -32,6 +45,23 @@ public class InformedCustomers implements JavaDelegate {
   public int messagesSent() {
 
     return messagesSent.get();
+
+  }
+
+  /**
+   * Fails the first time, like a mail server which is down for a moment.
+   */
+  public void sayGoodbye() {
+
+    if (goodbyesTried.incrementAndGet() == 1) {
+      throw new IllegalStateException("fails once, on purpose");
+    }
+
+  }
+
+  public int goodbyesTried() {
+
+    return goodbyesTried.get();
 
   }
 

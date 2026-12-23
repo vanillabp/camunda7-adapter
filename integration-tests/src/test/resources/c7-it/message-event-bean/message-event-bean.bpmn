@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_MessageEventBean" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:message id="Message_Customer" name="CustomerInformed" />
+  <!-- a bean of the application sends the message, as an application of 2.0 may have modelled it -->
+  <bpmn:process id="MessageEventBeanProcess" isExecutable="true">
+    <bpmn:startEvent id="MEB_Start" />
+    <bpmn:intermediateThrowEvent id="MEB_Inform">
+      <bpmn:messageEventDefinition id="MEB_Inform_Def" messageRef="Message_Customer" camunda:delegateExpression="${informedCustomers}" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="MEB_End" />
+    <bpmn:sequenceFlow id="MEB_f1" sourceRef="MEB_Start" targetRef="MEB_Inform" />
+    <bpmn:sequenceFlow id="MEB_f2" sourceRef="MEB_Inform" targetRef="MEB_End" />
+  </bpmn:process>
+</bpmn:definitions>

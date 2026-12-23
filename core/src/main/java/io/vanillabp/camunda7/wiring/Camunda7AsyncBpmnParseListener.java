@@ -87,7 +87,8 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
 
   /**
    * Delivers CANCELED lifecycle events to the handlers which subscribe to them. It is attached
-   * as an END execution listener to service-like activities (see
+   * as an END execution listener to service-like activities, events which throw a message
+   * included (see
    * {@link Camunda7TaskCancellationListener}).
    */
   private final Camunda7TaskCancellationListener cancellationListener;
@@ -441,14 +442,15 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
 
   /**
    * An event which throws a message runs code of the application like a service task does. So a
-   * failure of what follows must not send the message again.
+   * failure of what follows must not send the message again. And a method which keeps the event
+   * open hears about its cancelation.
    */
-  private void ownTransactionForAMessageWithAnImplementation(
+  private void likeAServiceTaskWhereAMessageHasAnImplementation(
       final ScopeImpl scope,
       final ActivityImpl activity) {
 
     if (theApplicationClaims(scope) && MESSAGE_EVENTS_WITH_AN_IMPLEMENTATION.contains(typeOf(activity))) {
-      setFlags(activity, true, true);
+      asyncBeforeAndAfter(activity);
     }
 
   }
@@ -459,7 +461,7 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
       final ScopeImpl scope,
       final ActivityImpl activity) {
 
-    ownTransactionForAMessageWithAnImplementation(scope, activity);
+    likeAServiceTaskWhereAMessageHasAnImplementation(scope, activity);
 
   }
 
@@ -469,7 +471,7 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
       final ScopeImpl scope,
       final ActivityImpl activity) {
 
-    ownTransactionForAMessageWithAnImplementation(scope, activity);
+    likeAServiceTaskWhereAMessageHasAnImplementation(scope, activity);
 
   }
 

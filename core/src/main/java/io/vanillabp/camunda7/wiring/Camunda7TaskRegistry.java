@@ -947,6 +947,13 @@ public class Camunda7TaskRegistry {
      * The connectable which serves the given EL name. It looks by NAME first. A name which IS
      * a task definition means that task, wherever it is evaluated. Only then it looks by
      * element, which matches any name evaluated there.
+     * <p>
+     * Several elements may have the same task definition, so one method serves all of them, for
+     * example a message throw event and the message end event behind it. Then the element the
+     * execution sits at decides which of them is meant. Each one has its own way of wiring. The
+     * answer for an element wired by a delegate expression is an object the engine calls. An
+     * element wired by an expression would only evaluate to that object, and the method would
+     * never run.
      *
      * @param currentElementId The BPMN element the expression evaluates at (may be
      *          <code>null</code>)
@@ -960,9 +967,13 @@ public class Camunda7TaskRegistry {
       final var byName = connectables
           .stream()
           .filter(connectable -> connectable.appliesByName(propertyName))
-          .findFirst();
-      if (byName.isPresent()) {
-        return byName;
+          .toList();
+      if (!byName.isEmpty()) {
+        return byName
+            .stream()
+            .filter(connectable -> connectable.appliesByElement(currentElementId))
+            .findFirst()
+            .or(() -> Optional.of(byName.getFirst()));
       }
       return connectables
           .stream()

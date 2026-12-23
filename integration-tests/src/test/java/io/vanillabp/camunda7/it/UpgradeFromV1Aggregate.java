@@ -30,6 +30,9 @@ public class UpgradeFromV1Aggregate {
   /** The iteration of the caller each run of the called process was told about, like "0/2,1/2". */
   private String iterations = "";
 
+  /** The messages the events of the process threw, in order. */
+  private String messages = "";
+
   /** The end event the workflow ended at, as the application was told. */
   private String endedAt;
 
@@ -41,6 +44,17 @@ public class UpgradeFromV1Aggregate {
         : reviewEvents
             + ","
             + event;
+
+  }
+
+  public void addMessage(
+      final String message) {
+
+    messages = messages.isEmpty()
+        ? message
+        : messages
+            + ","
+            + message;
 
   }
 

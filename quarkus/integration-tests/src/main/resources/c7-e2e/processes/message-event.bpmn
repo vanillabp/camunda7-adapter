@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="Definitions_MessageEvent" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:message id="Message_Customer" name="CustomerInformed" />
+  <!-- a throw event whose method raises an error, one which stays open, and an end event -->
+  <bpmn:process id="MessageEventProcess" isExecutable="true">
+    <bpmn:startEvent id="ME_Start" />
+    <bpmn:sequenceFlow id="ME_f1" sourceRef="ME_Start" targetRef="ME_Sub" />
+    <bpmn:subProcess id="ME_Sub">
+      <bpmn:startEvent id="ME_SubStart" />
+      <bpmn:sequenceFlow id="ME_f11" sourceRef="ME_SubStart" targetRef="ME_Refused" />
+      <bpmn:intermediateThrowEvent id="ME_Refused">
+        <bpmn:messageEventDefinition id="ME_Refused_Def" messageRef="Message_Customer" camunda:delegateExpression="${errorTask}" />
+      </bpmn:intermediateThrowEvent>
+      <bpmn:sequenceFlow id="ME_f12" sourceRef="ME_Refused" targetRef="ME_SubEnd" />
+      <bpmn:endEvent id="ME_SubEnd" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="ME_f2" sourceRef="ME_Sub" targetRef="ME_NotRefused" />
+    <bpmn:endEvent id="ME_NotRefused" />
+    <bpmn:boundaryEvent id="ME_Caught" attachedToRef="ME_Sub">
+      <bpmn:errorEventDefinition id="ME_Caught_Def" />
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="ME_f3" sourceRef="ME_Caught" targetRef="ME_Open" />
+    <bpmn:intermediateThrowEvent id="ME_Open">
+      <bpmn:messageEventDefinition id="ME_Open_Def" messageRef="Message_Customer" camunda:delegateExpression="${asyncTask}" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="ME_f4" sourceRef="ME_Open" targetRef="ME_End" />
+    <bpmn:endEvent id="ME_End">
+      <bpmn:messageEventDefinition id="ME_End_Def" messageRef="Message_Customer" camunda:expression="${happyTask}" />
+    </bpmn:endEvent>
+  </bpmn:process>
+  <!-- the workflow is terminated while its message end event is open -->
+  <bpmn:process id="MessageEndEventProcess" isExecutable="true">
+    <bpmn:startEvent id="MEE_Start" />
+    <bpmn:sequenceFlow id="MEE_f1" sourceRef="MEE_Start" targetRef="MEE_End" />
+    <bpmn:endEvent id="MEE_End">
+      <bpmn:messageEventDefinition id="MEE_End_Def" messageRef="Message_Customer" camunda:delegateExpression="${awaitCancelEvent}" />
+    </bpmn:endEvent>
+  </bpmn:process>
+</bpmn:definitions>

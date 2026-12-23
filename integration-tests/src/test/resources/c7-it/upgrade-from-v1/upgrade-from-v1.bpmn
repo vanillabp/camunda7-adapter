@@ -5,6 +5,7 @@
      same file. -->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="Definitions_UpgradeFromV1" targetNamespace="http://bpmn.io/schema/bpmn">
   <bpmn:message id="Msg_UpgradeFromV1Cancel" name="UpgradeFromV1Cancel" />
+  <bpmn:message id="Msg_UpgradeFromV1Customer" name="UpgradeFromV1Customer" />
   <bpmn:process id="UpgradeFromV1Process" isExecutable="true">
     <bpmn:startEvent id="UFV_Start">
       <bpmn:outgoing>UFV_f1</bpmn:outgoing>
@@ -28,13 +29,21 @@
       <bpmn:incoming>UFV_f2</bpmn:incoming>
       <bpmn:outgoing>UFV_f3</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:sequenceFlow id="UFV_f3" sourceRef="UFV_Calc" targetRef="UFV_CallEach" />
+    <bpmn:sequenceFlow id="UFV_f3" sourceRef="UFV_Calc" targetRef="UFV_Inform" />
+    <!-- an event which throws a message is served by a method of the application, here and at
+         the end of the process -->
+    <bpmn:intermediateThrowEvent id="UFV_Inform">
+      <bpmn:incoming>UFV_f3</bpmn:incoming>
+      <bpmn:outgoing>UFV_f6</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="UFV_InformDef" messageRef="Msg_UpgradeFromV1Customer" camunda:delegateExpression="${upgradeFromV1Inform}" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="UFV_f6" sourceRef="UFV_Inform" targetRef="UFV_CallEach" />
     <!-- the called process continues this workflow, once per iteration -->
     <bpmn:callActivity id="UFV_CallEach" calledElement="UpgradeFromV1Child">
       <bpmn:extensionElements>
         <camunda:in businessKey="#{execution.processBusinessKey}" />
       </bpmn:extensionElements>
-      <bpmn:incoming>UFV_f3</bpmn:incoming>
+      <bpmn:incoming>UFV_f6</bpmn:incoming>
       <bpmn:outgoing>UFV_f4</bpmn:outgoing>
       <bpmn:multiInstanceLoopCharacteristics isSequential="true">
         <bpmn:loopCardinality>2</bpmn:loopCardinality>
@@ -43,6 +52,7 @@
     <bpmn:sequenceFlow id="UFV_f4" sourceRef="UFV_CallEach" targetRef="UFV_End" />
     <bpmn:endEvent id="UFV_End">
       <bpmn:incoming>UFV_f4</bpmn:incoming>
+      <bpmn:messageEventDefinition id="UFV_EndDef" messageRef="Msg_UpgradeFromV1Customer" camunda:expression="${upgradeFromV1Goodbye}" />
     </bpmn:endEvent>
   </bpmn:process>
   <bpmn:process id="UpgradeFromV1Child" isExecutable="true">

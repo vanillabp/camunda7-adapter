@@ -459,6 +459,30 @@ Three things stay different from version 1, in 2.0 and later:
 The property `use-bpmn-async-definitions` of version 1 does not exist any more. With it, version 1
 used the flags of your model everywhere. No property of version 2 does that.
 
+### A method for an event which throws a message
+
+The start tells you this. In version 1 a `@WorkflowTask` method could serve a message throw event and
+a message end event. The model names the method at the message event definition, with
+`camunda:expression` or `camunda:delegateExpression`.
+
+**Version 2.0** does not read these events. The start ends and says that your method matches no task.
+It does not point at the event. Go to 2.1 if you can. If you have to use 2.0, draw a send task instead
+of the event and give it the same expression. Behind a send task which replaces an end event, draw a
+plain end event. This does not help workflows which are already running. They stay on the model they
+were started with. In 2.0 they stop with an incident once they reach the event.
+
+**From 2.1 on** the events work as in version 1, and you change nothing. Running workflows go on as
+well. A method with `@TaskId`, a `TaskException`, `cancelTask` and `@TaskEvent` work at both events.
+As in version 1, the expression of such an event needs a method. If a bean of yours or something else
+serves the event on purpose, write this line:
+
+```properties
+vanillabp.workflow-modules.<module>.workflows.<process>.tasks.<event-id>.implemented-externally=true
+```
+
+An event with `camunda:topic` needs that line too. Otherwise the start ends, as for a service task.
+An event with `camunda:class`, and one without any implementation, stay as they are in both versions.
+
 ### A task of a suspended workflow raises an exception of the SPI
 
 Version 1 completed a task inside your transaction. If its process instance was suspended, the
