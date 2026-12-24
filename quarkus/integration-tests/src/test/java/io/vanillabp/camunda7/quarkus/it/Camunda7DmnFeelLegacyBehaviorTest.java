@@ -36,6 +36,7 @@ public class Camunda7DmnFeelLegacyBehaviorTest {
           .addPackage("io.vanillabp.camunda7.quarkus.test")
           .addAsResource("application.yaml")
           .addAsResource("c7-e2e/processes/task-matrix.bpmn")
+          .addAsResource("c7-e2e/processes/message-event.bpmn")
           .addAsResource("c7-e2e/processes/signal-catch.bpmn")
           .addAsResource("c7-e2e/processes/aggregate-changed.bpmn")
           .addAsResource("c7-e2e/processes/timer-start.bpmn")

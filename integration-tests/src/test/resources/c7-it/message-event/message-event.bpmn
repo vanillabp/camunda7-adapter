@@ -1,22 +1,176 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_MessageEvent" targetNamespace="http://bpmn.io/schema/bpmn">
   <bpmn:message id="Message_Customer" name="CustomerInformed" />
+  <bpmn:message id="Message_Stop" name="StopInforming" />
+  <bpmn:error id="Error_Refused" name="Refused" errorCode="MESSAGE_REFUSED" />
+  <bpmn:error id="Error_Lost" name="Lost" errorCode="MESSAGE_LOST" />
+  <!-- both events of version 1. The gateway between them fails once, and no task stands between it
+       and the first message -->
   <bpmn:process id="MessageEventProcess" isExecutable="true">
     <bpmn:startEvent id="ME_Start" />
-    <bpmn:sequenceFlow id="ME_f1" sourceRef="ME_Start" targetRef="ME_Prepare" />
-    <bpmn:serviceTask id="ME_Prepare" camunda:expression="${prepareTheMessage}" />
-    <bpmn:sequenceFlow id="ME_f2" sourceRef="ME_Prepare" targetRef="ME_Inform" />
+    <bpmn:sequenceFlow id="ME_f1" sourceRef="ME_Start" targetRef="ME_Inform" />
     <bpmn:intermediateThrowEvent id="ME_Inform">
-      <bpmn:messageEventDefinition id="ME_InformDef" messageRef="Message_Customer" camunda:delegateExpression="${informedCustomers}" />
+      <bpmn:messageEventDefinition id="ME_Inform_Def" messageRef="Message_Customer" camunda:delegateExpression="${informTheCustomer}" />
     </bpmn:intermediateThrowEvent>
-    <bpmn:sequenceFlow id="ME_f3" sourceRef="ME_Inform" targetRef="ME_Decide" />
-    <!-- fails the first time. No task stands between it and the message -->
-    <bpmn:exclusiveGateway id="ME_Decide" default="ME_f5" />
-    <bpmn:sequenceFlow id="ME_f5" sourceRef="ME_Decide" targetRef="ME_OtherEnd" />
+    <bpmn:sequenceFlow id="ME_f2" sourceRef="ME_Inform" targetRef="ME_Decide" />
+    <bpmn:exclusiveGateway id="ME_Decide" default="ME_f4" />
+    <bpmn:sequenceFlow id="ME_f4" sourceRef="ME_Decide" targetRef="ME_OtherEnd" />
     <bpmn:endEvent id="ME_OtherEnd" />
-    <bpmn:sequenceFlow id="ME_f4" sourceRef="ME_Decide" targetRef="ME_End">
+    <bpmn:sequenceFlow id="ME_f3" sourceRef="ME_Decide" targetRef="ME_Goodbye">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${informedCustomers.failTheFirstQuestion()}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:endEvent id="ME_End" />
+    <bpmn:endEvent id="ME_Goodbye">
+      <bpmn:messageEventDefinition id="ME_Goodbye_Def" messageRef="Message_Customer" camunda:expression="${sayGoodbye}" />
+    </bpmn:endEvent>
+  </bpmn:process>
+  <!-- the method keeps both events open -->
+  <bpmn:process id="MessageEventOpenProcess" isExecutable="true">
+    <bpmn:startEvent id="MEO_Start" />
+    <bpmn:intermediateThrowEvent id="MEO_Throw">
+      <bpmn:messageEventDefinition id="MEO_Throw_Def" messageRef="Message_Customer" camunda:delegateExpression="${waitForTheReceipt}" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="MEO_End">
+      <bpmn:messageEventDefinition id="MEO_End_Def" messageRef="Message_Customer" camunda:delegateExpression="${waitForTheReceipt}" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="MEO_f1" sourceRef="MEO_Start" targetRef="MEO_Throw" />
+    <bpmn:sequenceFlow id="MEO_f2" sourceRef="MEO_Throw" targetRef="MEO_End" />
+  </bpmn:process>
+  <!-- an error at an event is caught by the subprocess around it, or by an event subprocess -->
+  <bpmn:process id="MessageEventErrorProcess" isExecutable="true">
+    <bpmn:startEvent id="MEE_Start" />
+    <bpmn:subProcess id="MEE_First">
+      <bpmn:startEvent id="MEE_FirstStart" />
+      <bpmn:intermediateThrowEvent id="MEE_RefusedThrow">
+        <bpmn:messageEventDefinition id="MEE_RefusedThrow_Def" messageRef="Message_Customer" camunda:delegateExpression="${refuseTheMessage}" />
+      </bpmn:intermediateThrowEvent>
+      <bpmn:endEvent id="MEE_FirstEnd" />
+      <bpmn:sequenceFlow id="MEE_f11" sourceRef="MEE_FirstStart" targetRef="MEE_RefusedThrow" />
+      <bpmn:sequenceFlow id="MEE_f12" sourceRef="MEE_RefusedThrow" targetRef="MEE_FirstEnd" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="MEE_FirstRefused" attachedToRef="MEE_First">
+      <bpmn:errorEventDefinition id="MEE_FirstRefused_Def" errorRef="Error_Refused" />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="MEE_NotRefused" />
+    <bpmn:subProcess id="MEE_Second">
+      <bpmn:startEvent id="MEE_SecondStart" />
+      <bpmn:endEvent id="MEE_RefusedEnd">
+        <bpmn:messageEventDefinition id="MEE_RefusedEnd_Def" messageRef="Message_Customer" camunda:expression="${refuseTheMessage}" />
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="MEE_f21" sourceRef="MEE_SecondStart" targetRef="MEE_RefusedEnd" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="MEE_SecondRefused" attachedToRef="MEE_Second">
+      <bpmn:errorEventDefinition id="MEE_SecondRefused_Def" errorRef="Error_Refused" />
+    </bpmn:boundaryEvent>
+    <bpmn:intermediateThrowEvent id="MEE_Open">
+      <bpmn:messageEventDefinition id="MEE_Open_Def" messageRef="Message_Customer" camunda:delegateExpression="${waitForTheReceipt}" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="MEE_End" />
+    <bpmn:subProcess id="MEE_Lost" triggeredByEvent="true">
+      <bpmn:startEvent id="MEE_LostStart">
+        <bpmn:errorEventDefinition id="MEE_LostStart_Def" errorRef="Error_Lost" />
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="MEE_Handled" camunda:expression="${lostMessageHandled}" />
+      <bpmn:endEvent id="MEE_LostEnd" />
+      <bpmn:sequenceFlow id="MEE_f31" sourceRef="MEE_LostStart" targetRef="MEE_Handled" />
+      <bpmn:sequenceFlow id="MEE_f32" sourceRef="MEE_Handled" targetRef="MEE_LostEnd" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="MEE_f1" sourceRef="MEE_Start" targetRef="MEE_First" />
+    <bpmn:sequenceFlow id="MEE_f2" sourceRef="MEE_First" targetRef="MEE_NotRefused" />
+    <bpmn:sequenceFlow id="MEE_f3" sourceRef="MEE_FirstRefused" targetRef="MEE_Second" />
+    <bpmn:sequenceFlow id="MEE_f4" sourceRef="MEE_SecondRefused" targetRef="MEE_Open" />
+    <bpmn:sequenceFlow id="MEE_f5" sourceRef="MEE_Open" targetRef="MEE_End" />
+  </bpmn:process>
+  <!-- nothing catches the error -->
+  <bpmn:process id="MessageEventUncaughtProcess" isExecutable="true">
+    <bpmn:startEvent id="MEU_Start" />
+    <bpmn:intermediateThrowEvent id="MEU_Refused">
+      <bpmn:messageEventDefinition id="MEU_Refused_Def" messageRef="Message_Customer" camunda:delegateExpression="${refuseTheMessage}" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="MEU_End">
+      <bpmn:messageEventDefinition id="MEU_End_Def" messageRef="Message_Customer" camunda:expression="${sayGoodbye}" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="MEU_f1" sourceRef="MEU_Start" targetRef="MEU_Refused" />
+    <bpmn:sequenceFlow id="MEU_f2" sourceRef="MEU_Refused" targetRef="MEU_End" />
+  </bpmn:process>
+  <!-- nothing catches the error, and the process ends at the event anyway -->
+  <bpmn:process id="MessageEventUncaughtAtTheEndProcess" isExecutable="true">
+    <bpmn:startEvent id="MEUE_Start" />
+    <bpmn:endEvent id="MEUE_Refused">
+      <bpmn:messageEventDefinition id="MEUE_Refused_Def" messageRef="Message_Customer" camunda:expression="${refuseTheMessage}" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="MEUE_f1" sourceRef="MEUE_Start" targetRef="MEUE_Refused" />
+  </bpmn:process>
+  <!-- cancelTask at an open end event -->
+  <bpmn:process id="MessageEventLostAtTheEndProcess" isExecutable="true">
+    <bpmn:startEvent id="MEL_Start" />
+    <bpmn:endEvent id="MEL_Open">
+      <bpmn:messageEventDefinition id="MEL_Open_Def" messageRef="Message_Customer" camunda:delegateExpression="${waitForTheReceipt}" />
+    </bpmn:endEvent>
+    <bpmn:subProcess id="MEL_Lost" triggeredByEvent="true">
+      <bpmn:startEvent id="MEL_LostStart">
+        <bpmn:errorEventDefinition id="MEL_LostStart_Def" errorRef="Error_Lost" />
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="MEL_Handled" camunda:expression="${lostMessageHandled}" />
+      <bpmn:endEvent id="MEL_LostEnd" />
+      <bpmn:sequenceFlow id="MEL_f11" sourceRef="MEL_LostStart" targetRef="MEL_Handled" />
+      <bpmn:sequenceFlow id="MEL_f12" sourceRef="MEL_Handled" targetRef="MEL_LostEnd" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="MEL_f1" sourceRef="MEL_Start" targetRef="MEL_Open" />
+  </bpmn:process>
+  <!-- two open events are canceled together with the subprocess around them -->
+  <bpmn:process id="MessageEventCancelProcess" isExecutable="true">
+    <bpmn:startEvent id="MEC_Start" />
+    <bpmn:subProcess id="MEC_Sub">
+      <bpmn:startEvent id="MEC_SubStart" />
+      <bpmn:parallelGateway id="MEC_Fork" />
+      <bpmn:intermediateThrowEvent id="MEC_Throw">
+        <bpmn:messageEventDefinition id="MEC_Throw_Def" messageRef="Message_Customer" camunda:delegateExpression="${waitForTheReceipt}" />
+      </bpmn:intermediateThrowEvent>
+      <bpmn:endEvent id="MEC_ThrowEnd" />
+      <bpmn:endEvent id="MEC_MessageEnd">
+        <bpmn:messageEventDefinition id="MEC_MessageEnd_Def" messageRef="Message_Customer" camunda:delegateExpression="${waitForTheReceipt}" />
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="MEC_f11" sourceRef="MEC_SubStart" targetRef="MEC_Fork" />
+      <bpmn:sequenceFlow id="MEC_f12" sourceRef="MEC_Fork" targetRef="MEC_Throw" />
+      <bpmn:sequenceFlow id="MEC_f13" sourceRef="MEC_Throw" targetRef="MEC_ThrowEnd" />
+      <bpmn:sequenceFlow id="MEC_f14" sourceRef="MEC_Fork" targetRef="MEC_MessageEnd" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="MEC_Stop" attachedToRef="MEC_Sub">
+      <bpmn:messageEventDefinition id="MEC_Stop_Def" messageRef="Message_Stop" />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="MEC_End" />
+    <bpmn:endEvent id="MEC_StopEnd" />
+    <bpmn:sequenceFlow id="MEC_f1" sourceRef="MEC_Start" targetRef="MEC_Sub" />
+    <bpmn:sequenceFlow id="MEC_f2" sourceRef="MEC_Sub" targetRef="MEC_End" />
+    <bpmn:sequenceFlow id="MEC_f3" sourceRef="MEC_Stop" targetRef="MEC_StopEnd" />
+  </bpmn:process>
+  <!-- both events are told the round of the subprocess around them, and a value of their own input mapping -->
+  <bpmn:process id="MessageEventRoundsProcess" isExecutable="true">
+    <bpmn:startEvent id="MER_Start" />
+    <bpmn:subProcess id="MER_Sub">
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" camunda:collection="${items}" camunda:elementVariable="item" />
+      <bpmn:startEvent id="MER_SubStart" />
+      <bpmn:intermediateThrowEvent id="MER_Throw">
+        <bpmn:extensionElements>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="channel">mail</camunda:inputParameter>
+          </camunda:inputOutput>
+        </bpmn:extensionElements>
+        <bpmn:messageEventDefinition id="MER_Throw_Def" messageRef="Message_Customer" camunda:delegateExpression="${informOneOfThem}" />
+      </bpmn:intermediateThrowEvent>
+      <bpmn:endEvent id="MER_MessageEnd">
+        <bpmn:extensionElements>
+          <camunda:inputOutput>
+            <camunda:inputParameter name="channel">mail</camunda:inputParameter>
+          </camunda:inputOutput>
+        </bpmn:extensionElements>
+        <bpmn:messageEventDefinition id="MER_MessageEnd_Def" messageRef="Message_Customer" camunda:expression="${informOneOfThem}" />
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="MER_f11" sourceRef="MER_SubStart" targetRef="MER_Throw" />
+      <bpmn:sequenceFlow id="MER_f12" sourceRef="MER_Throw" targetRef="MER_MessageEnd" />
+    </bpmn:subProcess>
+    <bpmn:endEvent id="MER_End" />
+    <bpmn:sequenceFlow id="MER_f1" sourceRef="MER_Start" targetRef="MER_Sub" />
+    <bpmn:sequenceFlow id="MER_f2" sourceRef="MER_Sub" targetRef="MER_End" />
   </bpmn:process>
 </bpmn:definitions>

@@ -197,8 +197,7 @@ public class Camunda7TaskELResolver extends ELResolver {
         // the backstop. The deployment check reports this while the application starts.
         // So if this line is reached, the model got to the engine another way
         throw new ProcessEngineException(
-            Camunda7TaskConnectable.asynchronousTaskWiredByExpression(
-                propertyName, bpmnProcessId, workflowModuleId));
+            Camunda7TaskConnectable.asynchronousTaskWiredByExpression(connectable.get()));
       }
       return null;
     }

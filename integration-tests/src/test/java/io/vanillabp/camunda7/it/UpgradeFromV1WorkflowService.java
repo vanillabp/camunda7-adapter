@@ -74,6 +74,22 @@ public class UpgradeFromV1WorkflowService {
 
   }
 
+  @WorkflowTask(taskDefinition = "upgradeFromV1Inform")
+  public void upgradeFromV1Inform(
+      final UpgradeFromV1Aggregate aggregate) {
+
+    aggregate.addMessage("informed");
+
+  }
+
+  @WorkflowTask(taskDefinition = "upgradeFromV1Goodbye")
+  public void upgradeFromV1Goodbye(
+      final UpgradeFromV1Aggregate aggregate) {
+
+    aggregate.addMessage("goodbye");
+
+  }
+
   @WorkflowTask(taskDefinition = "upgradeFromV1ChildTask")
   public void upgradeFromV1ChildTask(
       final UpgradeFromV1Aggregate aggregate,

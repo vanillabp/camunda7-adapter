@@ -2,7 +2,7 @@ package io.vanillabp.camunda7.wiring;
 
 /**
  * One BPMN task of an executable process which is wired to a <code>&#64;WorkflowTask</code>
- * method. It is read from the model during <code>wireBpmn</code>. The task definition is the
+ * method. An event which throws a message counts as a task here. It is read from the model during <code>wireBpmn</code>. The task definition is the
  * unwrapped expression text (<code>${processPayment}</code> &rarr;
  * <code>processPayment</code>). That is VanillaBP's Camunda 7 convention: the task's
  * implementation expression names the task definition.
@@ -14,7 +14,7 @@ package io.vanillabp.camunda7.wiring;
  * @param scopedBpmnProcessId The BPMN process ID AS THE ENGINE KNOWS IT (equal to
  *          {@code bpmnProcessId} unless the module's identifiers are prefixed, see
  *          decision 3 in the repository's DECISIONS.md)
- * @param elementId The BPMN activity ID
+ * @param elementId The BPMN activity ID, for an event the id of the event
  * @param taskDefinition The unwrapped expression text
  * @param type How the BPMN wires the task (expression vs. delegate expression)
  */
@@ -107,22 +107,22 @@ public record Camunda7TaskConnectable(
    * completes asynchronously. The second is {@link Camunda7TaskELResolver} at runtime. It
    * stays as the backstop for a model which reached the engine another way.
    *
-   * @param taskDefinition The task definition (the unwrapped expression text)
-   * @param bpmnProcessId The PLAIN BPMN process ID
-   * @param workflowModuleId The workflow module ID
-   * @return The message, naming the task, the process, the module and the fix
+   * @param connectable The task or event of the model
+   * @return The message, naming the element, the process, the module and the fix
    */
   public static String asynchronousTaskWiredByExpression(
-      final String taskDefinition,
-      final String bpmnProcessId,
-      final String workflowModuleId) {
+      final Camunda7TaskConnectable connectable) {
 
     return """
         The @WorkflowTask method serving task definition '%s' of BPMN process '%s' \
-        (workflow module '%s') declares a @TaskId parameter but the BPMN wires the task by \
-        'camunda:expression' - such a task completes when the expression returns and can \
-        never stay open! Wire the task by 'camunda:delegateExpression' instead."""
-        .formatted(taskDefinition, bpmnProcessId, workflowModuleId);
+        (workflow module '%s') declares a @TaskId parameter but the BPMN wires the element '%s' by \
+        'camunda:expression' - such an element completes when the expression returns and can \
+        never stay open! Wire it by 'camunda:delegateExpression' instead."""
+        .formatted(
+            connectable.taskDefinition(),
+            connectable.bpmnProcessId(),
+            connectable.workflowModuleId(),
+            connectable.elementId());
 
   }
 

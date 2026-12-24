@@ -780,6 +780,7 @@ and the boundaries are those of version 1:
 
 - Service, send, business rule and script tasks get both flags. So does a message throw or message
   end event which has an implementation, because it runs code of the application as well.
+  See [Events which throw a message](#events-which-throw-a-message).
 - User and receive tasks get `asyncAfter`.
 - Start events, catch events, boundary events, gateways, plain and manual tasks, subprocesses and
   call activities get none, and a flag of the model is taken away. There are two exceptions. The
@@ -860,6 +861,41 @@ defect on a live workflow instead (`Camunda7AsynchronousTaskWiringTest`). A mode
 the exception. It is asked by its task definition alone. An element can carry a task and a
 listener at once. There the element id would answer for the task's method and refuse a correct
 model.
+
+### Events which throw a message
+
+A `@WorkflowTask` method can serve a message throw event and a message end event. The engine runs
+both like a service task. The one difference is where the model names the method: at the
+`bpmn:messageEventDefinition`, not at the event. `Camunda7ServiceLikeElement` hides this difference.
+The wiring reads the id from the event and the attributes from the definition. From there on an event
+is a task like any other. So it has the same checks, outcomes and transactions, and it is part of the
+report about versions the engine still holds.
+
+Each outcome of a method was tried on engine 7.24.0 at both events, and each one works:
+
+- a method with `@TaskId` keeps the event open. `completeTask` and `cancelTask` answer it later.
+- a `TaskException` is a BPMN error. No boundary event can sit on an event. So an error boundary event
+  on the subprocess around it catches the error, or an event subprocess. An error nobody catches ends
+  the workflow, as at a service task.
+- `@TaskEvent` hears `CANCELED` when an open event is taken away.
+- the event is told the iteration of the multi-instance subprocesses around it, and the values of its
+  own input mapping.
+
+So the start refuses nothing here which it accepts at a service task, and it refuses the same:
+`camunda:topic` without the line `implemented-externally=true`, a `@TaskId` method wired by
+`camunda:expression`, and an expression without a method. For the last one, a WARN names the event and
+says that version 2.0 did not read it, because an application of 2.0 may name a bean there.
+
+Two kinds of event are no task. An event without any implementation throws nothing, and the workflow
+passes it. An event with `camunda:class` or a connector belongs to the engine. Version 1 left both
+alone. If a method names such an event by its id, a WARN says what the event lacks. Then the core ends
+the start, because the method matches no task.
+
+A version the engine still holds is only read. Version 2.0 may have deployed an event which is refused
+today. Then only this event is left out, and the other tasks of that version are still served.
+`Camunda7MessageEventWiringTest` tests what the start reads and says. `Camunda7MessageEventIT` runs
+the outcomes on Spring Boot, and `Camunda7WorkflowLifecycleTest` runs them on Quarkus.
+[The decision](./DECISIONS.pending/workflow-task-at-message-events.md) gives the reasons.
 
 **Completing/canceling async tasks (`ProcessService#completeTask`/`#cancelTask`):**
 the `@TaskId` value is the ID of the parked execution. Completing signals

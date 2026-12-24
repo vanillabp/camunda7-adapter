@@ -105,7 +105,7 @@ public final class Camunda7MultiInstanceItems {
             .append(
                 """
 
-                      - the method serving task '%s' (task definition '%s') declares \
+                      - the method serving element '%s' (task definition '%s') declares \
                     @MultiInstanceElement for %s no 'camunda:elementVariable', so nothing says \
                     what the value of a round is called."""
                     .formatted(

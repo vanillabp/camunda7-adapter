@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -100,6 +101,53 @@ public class Camunda7TasksOfTheOwnVersionTest {
         "checkTheNewWay",
         ofVersionTwo.resolve("Activity_check", "checkTheNewWay").orElseThrow().taskDefinition(),
         "and a workflow of version 2 keeps being served by the task of version 2");
+
+  }
+
+  @Test
+  @DisplayName("Where two elements have one task definition, each is answered with its own wiring")
+  public void theElementDecidesBetweenTwoTasksOfOneName() {
+
+    final var tasks = new Camunda7TaskRegistry.TasksOfAModel(
+        List
+            .of(
+                new Camunda7TaskConnectable(
+                    MODULE, PROCESS, "Event_Throw", "inform", Camunda7TaskConnectable.Type.DELEGATE_EXPRESSION),
+                new Camunda7TaskConnectable(
+                    MODULE, PROCESS, "Event_End", "inform", Camunda7TaskConnectable.Type.EXPRESSION)));
+
+    assertEquals("Event_Throw", tasks.resolve("Event_Throw", "inform").orElseThrow().elementId());
+    assertEquals(
+        Camunda7TaskConnectable.Type.EXPRESSION,
+        tasks.resolve("Event_End", "inform").orElseThrow().type(),
+        "the type of the other element would keep the method of this one from running");
+    assertEquals(
+        "Event_Throw",
+        tasks.resolve("Event_Other", "inform").orElseThrow().elementId(),
+        "a name evaluated elsewhere still means the task of that name");
+
+  }
+
+  @Test
+  @DisplayName("A form key is no name of an expression, and a user task is still found by its element")
+  public void aFormKeyIsNoNameOfAnExpression() {
+
+    final var tasks = new Camunda7TaskRegistry.TasksOfAModel(
+        List
+            .of(
+                new Camunda7TaskConnectable(
+                    MODULE, PROCESS, "Activity_check", "checkCredit", Camunda7TaskConnectable.Type.EXPRESSION),
+                new Camunda7TaskConnectable(
+                    MODULE, PROCESS, "Activity_review", "approved", Camunda7TaskConnectable.Type.USER_TASK)));
+
+    assertFalse(
+        tasks.isTaskDefinitionName("approved"),
+        "an attribute of that name, read at the service task, must not run the method of the service task");
+    assertEquals("Activity_review", tasks.resolve("Activity_review", null).orElseThrow().elementId());
+    assertEquals(
+        Camunda7TaskConnectable.Type.USER_TASK,
+        tasks.resolve("Activity_review", "approved").orElseThrow().type(),
+        "nothing but the user task sits at that element");
 
   }
 

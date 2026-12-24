@@ -70,6 +70,7 @@ public class Camunda7WorkflowLifecycleTest {
           .addPackage("io.vanillabp.camunda7.quarkus.test")
           .addAsResource("application.yaml")
           .addAsResource("c7-e2e/processes/task-matrix.bpmn")
+          .addAsResource("c7-e2e/processes/message-event.bpmn")
           .addAsResource("c7-e2e/processes/signal-catch.bpmn")
           .addAsResource("c7-e2e/processes/aggregate-changed.bpmn")
           .addAsResource("c7-e2e/processes/timer-start.bpmn")
@@ -597,6 +598,41 @@ public class Camunda7WorkflowLifecycleTest {
         },
         "the CANCELED event to be delivered, results were: "
             + resultsOf(aggregateId));
+
+  }
+
+  // --- events which throw a message ---
+
+  @Test
+  @DisplayName("A message throw event and a message end event run their methods like a service task")
+  public void messageEventsRunTheirMethods() throws Exception {
+
+    final var aggregateId = startProcess("MessageEventProcess", true);
+    final var taskId = awaitParkedTask(aggregateId);
+    assertEquals(
+        "error-raised|async-open",
+        resultsOf(aggregateId),
+        "the error of the first event was caught around it, and the second event stays open");
+
+    post("introspect/tasks/%s/complete/%s".formatted(taskId, aggregateId));
+
+    await(() -> ended(aggregateId), "MessageEventProcess to end through its message end event");
+    assertEquals("error-raised|async-open|happy", resultsOf(aggregateId));
+
+  }
+
+  @Test
+  @DisplayName("@TaskEvent: CANCELED is delivered when an open message end event is canceled")
+  public void anOpenMessageEndEventIsToldAboutItsCancelation() throws Exception {
+
+    final var aggregateId = startProcess("MessageEndEventProcess", true);
+    await(() -> "event-created".equals(resultsOf(aggregateId)), "the CREATED event to open the end event");
+
+    postWithoutResponse("introspect/engine/instances/%s/terminate".formatted(aggregateId));
+
+    await(
+        () -> "event-created|event-canceled".equals(resultsOf(aggregateId)),
+        "the CANCELED event to be delivered");
 
   }
 

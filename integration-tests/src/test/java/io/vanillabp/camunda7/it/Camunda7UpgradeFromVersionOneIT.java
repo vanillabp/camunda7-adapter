@@ -174,6 +174,10 @@ public class Camunda7UpgradeFromVersionOneIT {
           "0/2,1/2",
           completed.getIterations(),
           "each run of the called process was told the iteration of its caller");
+      assertEquals(
+          "informed,goodbye",
+          completed.getMessages(),
+          "the throw event and the end event of the model of version 1 ran their methods");
       assertEquals("UFV_End", completed.getEndedAt(), "the application heard the end");
       assertNull(instanceOf(application, COMPLETED), "the workflow is over");
     } finally {
