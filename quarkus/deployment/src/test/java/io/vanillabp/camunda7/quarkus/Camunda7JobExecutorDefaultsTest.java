@@ -10,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.test.QuarkusExtensionTest;
+import io.vanillabp.camunda7.engine.Camunda7ApplicationJobExecutor;
 import io.vanillabp.camunda7.quarkus.runtime.Camunda7QuarkusEngineRegistry;
 import io.vanillabp.camunda7.quarkus.sample.TestAggregate;
 import io.vanillabp.camunda7.quarkus.sample.TestAggregatePersistence;
@@ -19,8 +20,9 @@ import jakarta.inject.Inject;
 
 /**
  * Without a key below <code>vanillabp.adapters.&lt;id&gt;.job-executor</code>, the job executor on
- * Quarkus is the one the engine builds itself: the engine's {@link DefaultJobExecutor} with 3 core
- * threads, 10 at most and a queue of 3, and the engine's defaults for fetching and order.
+ * Quarkus has the settings of the one the engine builds itself, its {@link DefaultJobExecutor}: 3
+ * core threads, 10 at most and a queue of 3, and the engine's defaults for fetching and order. Only
+ * the class loader of the jobs differs, see {@link Camunda7ApplicationJobExecutor}.
  */
 @ExtendWith(SuppressOutputExtension.class)
 @SuppressOutputExtension.SuppressBackgroundOutput
@@ -48,7 +50,7 @@ public class Camunda7JobExecutorDefaultsTest {
         .getProcessEngine()
         .getProcessEngineConfiguration();
     final var jobExecutor = configuration.getJobExecutor();
-    Assertions.assertEquals(DefaultJobExecutor.class, jobExecutor.getClass());
+    Assertions.assertEquals(Camunda7ApplicationJobExecutor.class, jobExecutor.getClass());
     final var pool = (DefaultJobExecutor) jobExecutor;
     Assertions.assertEquals(3, pool.getCorePoolSize());
     Assertions.assertEquals(10, pool.getMaxPoolSize());

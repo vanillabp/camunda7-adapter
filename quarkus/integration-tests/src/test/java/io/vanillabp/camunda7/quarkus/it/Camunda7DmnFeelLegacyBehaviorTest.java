@@ -50,7 +50,7 @@ public class Camunda7DmnFeelLegacyBehaviorTest {
       .setRun(true)
       .setRuntimeProperties(Map.of(
           "quarkus.http.port", Integer.toString(OneFreePortPerJvm.getPort()),
-          "quarkus.log.file.enable", "true",
+          "quarkus.log.file.enabled", "true",
           "quarkus.log.file.path", Path
               .of("target", "c7-dmn-feel-legacy-application.log")
               .toAbsolutePath()

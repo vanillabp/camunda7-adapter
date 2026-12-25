@@ -1091,14 +1091,14 @@ public class C7E2eIntrospectionController {
   @GET
   @Path("/outbox/correlations/{aggregateId}")
   @Transactional
-  @SuppressWarnings("unchecked")
   public List<Map<String, Object>> correlationsInTheOutbox(
       @PathParam("aggregateId") final String aggregateId) {
 
     final List<Object[]> rows = entityManager
         .createNativeQuery(
             "SELECT STATUS, LAST_FAILURE, ARGS FROM VANILLABP_PHASE_TWO_OUTBOX WHERE AGGREGATE_ID = ?1 "
-                + "AND OPERATION = 'CORRELATE_MESSAGE'")
+                + "AND OPERATION = 'CORRELATE_MESSAGE'",
+            Object[].class)
         .setParameter(1, aggregateId)
         .getResultList();
     return rows
