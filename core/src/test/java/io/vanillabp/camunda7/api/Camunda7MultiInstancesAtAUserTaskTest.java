@@ -22,6 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.vanillabp.camunda7.ParseListeners;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
@@ -103,7 +104,7 @@ public class Camunda7MultiInstancesAtAUserTaskTest {
     configuration.setProcessEngineName(databaseName);
     configuration.setHistoryTimeToLive("P1D");
     // a list of its own, because the engine adds its own listeners to the list it is given
-    configuration.setCustomPostBPMNParseListeners(new ArrayList<>(List.of(new ListeningToEveryUserTask())));
+    ParseListeners.after(configuration, new ListeningToEveryUserTask());
     final var engine = configuration.buildProcessEngine();
     engine
         .getRepositoryService()

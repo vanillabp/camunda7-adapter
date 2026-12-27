@@ -14,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.vanillabp.camunda7.ParseListeners;
 import io.vanillabp.camunda7.RecordingScoping;
 import io.vanillabp.integration.adapter.spi.DmnDecisionIds;
 import io.vanillabp.integration.adapter.spi.NameClashAvoidance;
@@ -89,14 +90,8 @@ public class Camunda7DecisionByExpressionTest {
     // application serves no task of this model, so the registry stays empty
     final var taskRegistry = new Camunda7TaskRegistry();
     final var invoker = mock(io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskInvoker.class);
-    configuration
-        .setCustomPostBPMNParseListeners(
-            // the engine appends its own listeners to this list, so an immutable one breaks
-            new java.util.ArrayList<>(
-                java.util.List
-                    .of(
-                        new Camunda7AsyncBpmnParseListener(
-                            new Camunda7TaskCancellationListener(invoker, taskRegistry), new Camunda7UserTaskEventListener(invoker, taskRegistry)))));
+    ParseListeners.after(configuration, new Camunda7AsyncBpmnParseListener(
+        new Camunda7TaskCancellationListener(invoker, taskRegistry), new Camunda7UserTaskEventListener(invoker, taskRegistry)));
     engine = configuration.buildProcessEngine();
 
   }

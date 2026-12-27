@@ -43,9 +43,9 @@ import lombok.extern.slf4j.Slf4j;
 public final class Camunda7TablePrefixSchema {
 
   /**
-   * Where the engine's jar keeps its resources, e.g. <code>org/camunda/bpm/engine</code>. It is
-   * taken from the engine's own package and not written as text, so a message names the right
-   * folder in a fork of Camunda 7 as well.
+   * Where the engine's jar keeps its resources: the folder of the package of
+   * {@link ProcessEngine}. It is taken from that class and not written as text, so a message
+   * names the right folder for every engine this code runs on.
    */
   private static final String ENGINE_RESOURCES = ProcessEngine.class
       .getPackageName()

@@ -16,7 +16,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.camunda.bpm.engine.ProcessEngine;
 import org.camunda.bpm.engine.delegate.JavaDelegate;
 import org.camunda.bpm.engine.impl.RepositoryServiceImpl;
-import org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener;
 import org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.camunda.bpm.engine.impl.persistence.entity.JobEntity;
 import org.camunda.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity;
@@ -26,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.vanillabp.camunda7.ParseListeners;
 import io.vanillabp.integration.test.utils.CapturedOutput;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
@@ -475,19 +475,13 @@ public class Camunda7TransactionBoundariesTest {
       List
           .of("Process", "EveryElement", "StartedByATimer")
           .forEach(process -> registry.registerProcess("module", process, process));
-      // a list the engine appends its own listeners to, so an immutable one breaks it
-      configuration
-          .setCustomPreBPMNParseListeners(
-              new ArrayList<BpmnParseListener>(
-                  List
-                      .of(
-                          new Camunda7AsyncBpmnParseListener(
-                              new Camunda7TaskCancellationListener(null, registry), new Camunda7UserTaskEventListener(
-                                  null, registry), kind -> execution -> {
-                                    if ("nobody-knows-this-workflow".equals(execution.getProcessBusinessKey())) {
-                                      throw new IllegalStateException("refused");
-                                    }
-                                  }))));
+      ParseListeners.before(configuration, new Camunda7AsyncBpmnParseListener(
+          new Camunda7TaskCancellationListener(null, registry), new Camunda7UserTaskEventListener(
+              null, registry), kind -> execution -> {
+                if ("nobody-knows-this-workflow".equals(execution.getProcessBusinessKey())) {
+                  throw new IllegalStateException("refused");
+                }
+              }));
     }
     final var engine = configuration.buildProcessEngine();
     engines.add(engine);
