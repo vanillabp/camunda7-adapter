@@ -22,6 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.vanillabp.camunda7.ParseListeners;
 import io.vanillabp.camunda7.TestCollaborators;
 import io.vanillabp.camunda7.wiring.Camunda7AsyncBpmnParseListener;
 import io.vanillabp.camunda7.wiring.Camunda7TaskRegistry;
@@ -268,7 +269,7 @@ public class Camunda7EventSubprocessStartsNoWorkflowTest {
     final var configuration = new StandaloneInMemProcessEngineConfiguration();
     configuration.setProcessEngineName("event-subprocess-test");
     configuration.setJobExecutorActivate(false);
-    configuration.setCustomPreBPMNParseListeners(new java.util.ArrayList<>(List.of(parseListener)));
+    ParseListeners.before(configuration, parseListener);
     return configuration.buildProcessEngine();
 
   }

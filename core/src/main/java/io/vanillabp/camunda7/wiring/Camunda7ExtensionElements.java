@@ -13,12 +13,12 @@ import org.camunda.bpm.model.xml.instance.ModelElementInstance;
  * Reads and writes the engine's BPMN extension attributes and elements the way the engine
  * reads them.
  * <p>
- * On Camunda 7 there is one namespace for the extensions,
- * <code>http://camunda.org/schema/1.0/bpmn</code>. A fork of Camunda 7 may have a namespace of
- * its own and still read the Camunda one, so a model written for Camunda 7 keeps working
- * there. The code of such a fork is generated from this code. So this class never names one
- * namespace alone. It reads and writes through {@link #NAMESPACES}: the engine's own namespace
- * first, then the Camunda one. On Camunda 7 both are the same, and nothing changes.
+ * An engine has a namespace for its extensions. An engine which was forked from another one may
+ * have a namespace of its own and still read the one of the engine it comes from, so a model
+ * written for that engine keeps working. The adapters of such engines share this code. So this
+ * class never names one namespace alone. It reads and writes through {@link #NAMESPACES}: the
+ * engine's own namespace first, then <code>http://camunda.org/schema/1.0/bpmn</code>, which all
+ * of them read. Where both are the same, there is only one.
  * <ul>
  * <li><b>Reading an attribute.</b> {@link #attributeOf(ModelElementInstance, String)} reads
  * the engine's namespace first and the Camunda one after it. A typed getter of the model API

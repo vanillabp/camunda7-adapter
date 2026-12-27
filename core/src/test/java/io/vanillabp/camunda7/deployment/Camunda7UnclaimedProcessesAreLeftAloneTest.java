@@ -11,7 +11,6 @@ import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.camunda.bpm.engine.ProcessEngine;
@@ -30,6 +29,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.vanillabp.camunda7.ParseListeners;
 import io.vanillabp.camunda7.TestCollaborators;
 import io.vanillabp.camunda7.wiring.Camunda7AsyncBpmnParseListener;
 import io.vanillabp.camunda7.wiring.Camunda7TaskCancellationListener;
@@ -132,14 +132,8 @@ public class Camunda7UnclaimedProcessesAreLeftAloneTest {
     configuration.setJdbcUrl("jdbc:h2:mem:unclaimed-%s;DB_CLOSE_DELAY=-1".formatted(System.nanoTime()));
     configuration.setJobExecutorActivate(false);
     configuration.setHistoryTimeToLive("P30D");
-    // a list the engine appends its own listeners to, so an immutable one breaks it
-    configuration
-        .setCustomPostBPMNParseListeners(
-            new ArrayList<>(
-                List
-                    .of(
-                        new Camunda7AsyncBpmnParseListener(
-                            cancellationListener, userTaskEventListener, kind -> startListener))));
+    ParseListeners.after(configuration, new Camunda7AsyncBpmnParseListener(
+        cancellationListener, userTaskEventListener, kind -> startListener));
     engine = configuration.buildProcessEngine();
 
     core = TestCollaborators.aCoreClaimingEveryProcess();

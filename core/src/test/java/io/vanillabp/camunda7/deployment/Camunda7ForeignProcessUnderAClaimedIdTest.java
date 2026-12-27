@@ -12,8 +12,6 @@ import static org.mockito.Mockito.verify;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 
 import org.camunda.bpm.engine.ProcessEngine;
 import org.camunda.bpm.engine.delegate.ExecutionListener;
@@ -28,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import io.vanillabp.camunda7.ParseListeners;
 import io.vanillabp.camunda7.TestCollaborators;
 import io.vanillabp.camunda7.wiring.Camunda7AsyncBpmnParseListener;
 import io.vanillabp.camunda7.wiring.Camunda7BpmsInitiatedStartListener;
@@ -104,8 +103,7 @@ public class Camunda7ForeignProcessUnderAClaimedIdTest {
     final var cancellations = new Camunda7TaskCancellationListener(invoker, registry);
     final var userTaskEvents = new Camunda7UserTaskEventListener(invoker, registry);
     final var parseListener = new Camunda7AsyncBpmnParseListener(cancellations, userTaskEvents, startListeners);
-    // a list the engine appends its own listeners to, so an immutable one breaks it
-    configuration.setCustomPostBPMNParseListeners(new ArrayList<>(List.of(parseListener)));
+    ParseListeners.after(configuration, parseListener);
     engine = configuration.buildProcessEngine();
 
     final var service = new Camunda7DeploymentService(

@@ -7,6 +7,7 @@ import org.camunda.bpm.engine.impl.cfg.StandaloneProcessEngineConfiguration;
 import org.camunda.bpm.engine.impl.persistence.entity.JobEntity;
 import org.h2.jdbcx.JdbcDataSource;
 
+import io.vanillabp.camunda7.ParseListeners;
 import io.vanillabp.camunda7.wiring.Camunda7AsyncBpmnParseListener;
 import io.vanillabp.camunda7.wiring.Camunda7TaskCancellationListener;
 import io.vanillabp.camunda7.wiring.Camunda7TaskRegistry;
@@ -47,12 +48,9 @@ final class AnEngineRunningCompensation implements AutoCloseable {
       // a process alone which this application did not deploy
       final var registry = new Camunda7TaskRegistry();
       registry.registerProcess("compensation", BPMN_PROCESS_ID, BPMN_PROCESS_ID);
-      final var parseListeners = new java.util.ArrayList<org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener>();
-      parseListeners
-          .add(
-              new Camunda7AsyncBpmnParseListener(
-                  new Camunda7TaskCancellationListener(null, registry), new Camunda7UserTaskEventListener(null, registry)));
-      configuration.setCustomPostBPMNParseListeners(parseListeners);
+      ParseListeners.after(configuration,
+          new Camunda7AsyncBpmnParseListener(
+              new Camunda7TaskCancellationListener(null, registry), new Camunda7UserTaskEventListener(null, registry)));
     }
     this.processEngine = configuration.buildProcessEngine();
     processEngine
