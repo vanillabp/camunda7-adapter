@@ -10,7 +10,7 @@ import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskInvoker;
  * The engine's default (JUEL) expression manager, extended by VanillaBP's
  * {@link Camunda7TaskELResolver}. It is used on platforms without a bean-aware
  * expression manager, which is Quarkus. The Spring Boot module extends Camunda's
- * {@code SpringExpressionManager} the same way, so Spring beans stay resolvable in EL.
+ * {@code SpringExpressionManager} the same way, and a key there makes Spring beans resolvable.
  */
 public class Camunda7TaskExpressionManager extends JuelExpressionManager {
 

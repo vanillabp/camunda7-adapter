@@ -1,6 +1,7 @@
 package io.vanillabp.camunda7.it;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,17 +40,14 @@ import io.vanillabp.integration.test.utils.delivery.TaskDeliveryLogReader.Delive
  * <p>
  * The caller hands one variable to the called process, which says how long to wait.
  * <p>
- * Two ways to hand more over end in a refused start, and the last two tests measure them. A
- * modeller may hand the business key over, which on this engine IS the id of the caller's
- * aggregate. Or the call activity hands every variable over. The adapter keeps the id of the
- * aggregate in a process variable as well, so the caller's id travels with them. Where the id
- * attribute of the called process' aggregate has the same name, the core reads that variable
- * as the name of the called workflow. In both cases the called process carries a name which
- * none of its aggregates has. So its start is refused, and the caller gets an incident. The
- * second case is a surprise. By the platform's decision about called processes, such a
- * process is a workflow of its own, and still its start method is never asked. Camunda 8
- * hands every variable over by default. The test holds what this engine does today, so a
- * change in the core shows up here.
+ * Two ways hand more over, and the last tests measure them. A modeller may hand the business key
+ * over, which on this engine IS the id of the caller's aggregate. Somebody modelled that, so it
+ * counts as the name of the called workflow. None of its aggregates has that name, so its start is
+ * refused, and the caller gets an incident. Or the call activity hands every variable over. The
+ * adapter keeps the id of the aggregate in a process variable as well, so the caller's id travels
+ * with them. That one is ignored. The adapter tells the core which workflow called, so the core
+ * knows whose id it is. This holds as well where an unrelated aggregate of the called process has
+ * the same id, which happens with numbers.
  */
 @SpringBootTest(classes = TestApplication.class, properties = {
     // own database. Contexts are cached and live in parallel. A foreign job executor on the
@@ -83,6 +81,12 @@ public class Camunda7CalledProcessWithItsOwnAggregateIT {
 
   @Autowired
   private CalledOwnIdCallerWorkflowService idCallerWorkflowService;
+
+  @Autowired
+  private CalledNumberCallerWorkflowService numberCallerWorkflowService;
+
+  @Autowired
+  private CalledNumberChildRepository numberChildRepository;
 
   @Autowired
   private ProcessEngine processEngine;
@@ -207,19 +211,44 @@ public class Camunda7CalledProcessWithItsOwnAggregateIT {
   }
 
   @Test
-  @DisplayName("A called process which gets the caller's id as a variable is refused as well")
-  public void handingTheIdOverAsAVariableIsRefused() throws Exception {
+  @DisplayName("A called process which gets the caller's id as a variable builds an aggregate of its own")
+  public void theIdOfTheCallerIsNotTheIdOfTheCalledWorkflow() throws Exception {
 
-    final var refusal = theRefusedStartOf(() -> idCallerWorkflowService.startWorkflow().getId());
+    final var callerId = transactionTemplate.execute(status -> idCallerWorkflowService.startWorkflow().getId());
 
-    // measured on 2026-12-19 against the embedded engine of this build. The caller shares no
-    // attribute, and its id is a variable all the same. The start method of the called
-    // process is not asked. The core reads the caller's id out of the variable which is named
-    // after the id attribute of the called process' aggregate
-    assertTrue(refusal.contains("is refused"), refusal);
-    assertTrue(refusal.contains("the process variable 'id'"), () -> "the refusal names where the name came "
-        + "from: "
-        + refusal);
+    final var childId = awaitBusinessKeyOf(awaitCalledInstanceOf(String.valueOf(callerId)));
+    awaitUntil(() -> read(() -> childRepository.findById(childId).orElseThrow().getEndedAs()) != null,
+        "the called workflow to end");
+
+    assertTrue(childId.startsWith("called-own-"), () -> "its own start method named it: "
+        + childId);
+    assertTrue(read(() -> childRepository.findById(childId).orElseThrow()).isWorked(), "its task ran on its own "
+        + "aggregate");
+
+  }
+
+  @Test
+  @DisplayName("The caller's id is ignored as well where an unrelated aggregate of the called process has it")
+  public void anUnrelatedAggregateWithTheIdOfTheCallerIsLeftAlone() throws Exception {
+
+    final var sameIdOnBothSides = 42L;
+    transactionTemplate.executeWithoutResult(status -> {
+      final var unrelated = new CalledNumberChildAggregate();
+      unrelated.setId(sameIdOnBothSides);
+      numberChildRepository.save(unrelated);
+    });
+
+    transactionTemplate.executeWithoutResult(status -> numberCallerWorkflowService.startWorkflow(sameIdOnBothSides));
+
+    final var childId = awaitBusinessKeyOf(awaitCalledInstanceOf(String.valueOf(sameIdOnBothSides)));
+    assertEquals(String.valueOf(CalledNumberChildWorkflowService.FIRST_ID), childId, "its own start method named it");
+    awaitUntil(
+        () -> read(() -> numberChildRepository.findById(CalledNumberChildWorkflowService.FIRST_ID).orElseThrow())
+            .isWorked(),
+        "the task of the called workflow to run on the new aggregate");
+    assertFalse(
+        read(() -> numberChildRepository.findById(sameIdOnBothSides).orElseThrow()).isWorked(),
+        "the unrelated aggregate has nothing to do with this workflow");
 
   }
 
@@ -288,19 +317,27 @@ public class Camunda7CalledProcessWithItsOwnAggregateIT {
   private String awaitCalledInstanceOf(
       final ProcessInstance caller) throws InterruptedException {
 
-    final var historyService = processEngine.getHistoryService();
+    return awaitCalledInstanceOf(caller.getBusinessKey());
+
+  }
+
+  /**
+   * The same for a caller which may have ended already.
+   */
+  private String awaitCalledInstanceOf(
+      final String businessKeyOfTheCaller) throws InterruptedException {
+
     try {
       awaitUntil(
-          () -> historyService.createHistoricProcessInstanceQuery().superProcessInstanceId(caller.getId()).count() == 1,
+          () -> calledBy(businessKeyOfTheCaller) != null,
           "the call activity of the caller to start the called process");
     } catch (AssertionError e) {
-      // the incidents of the caller say why, where it has any
+      // the incidents say why, where there are any
       throw new AssertionError(e.getMessage()
-          + ", incidents of the caller: "
+          + ", incidents of this engine: "
           + processEngine
               .getRuntimeService()
               .createIncidentQuery()
-              .processInstanceId(caller.getId())
               .list()
               .stream()
               .map(incident -> incident.getActivityId()
@@ -308,11 +345,29 @@ public class Camunda7CalledProcessWithItsOwnAggregateIT {
                   + incident.getIncidentMessage())
               .toList());
     }
+    return calledBy(businessKeyOfTheCaller);
+
+  }
+
+  /** The instance called by the workflow of that name, or null while there is none. */
+  private String calledBy(
+      final String businessKeyOfTheCaller) {
+
+    final var historyService = processEngine.getHistoryService();
     return historyService
         .createHistoricProcessInstanceQuery()
-        .superProcessInstanceId(caller.getId())
-        .singleResult()
-        .getId();
+        .list()
+        .stream()
+        .filter(called -> called.getSuperProcessInstanceId() != null)
+        .filter(called -> businessKeyOfTheCaller
+            .equals(historyService
+                .createHistoricProcessInstanceQuery()
+                .processInstanceId(called.getSuperProcessInstanceId())
+                .singleResult()
+                .getBusinessKey()))
+        .map(org.camunda.bpm.engine.history.HistoricProcessInstance::getId)
+        .findFirst()
+        .orElse(null);
 
   }
 

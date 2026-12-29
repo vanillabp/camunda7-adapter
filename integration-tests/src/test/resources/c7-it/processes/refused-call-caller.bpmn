@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  id="Definitions_RefusedCallCaller"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <!-- no element in front of the call activity has a job. So the called process starts in the
+       command which starts this one, and a refusal takes both back -->
+  <bpmn:process id="RefusedCallCallerProcess" isExecutable="true">
+    <bpmn:startEvent id="RCC_Start" />
+    <bpmn:sequenceFlow id="RCC_f1" sourceRef="RCC_Start" targetRef="RCC_Call" />
+    <bpmn:callActivity id="RCC_Call" calledElement="CalledOwnChildProcess">
+      <bpmn:extensionElements>
+        <camunda:in businessKey="#{execution.processBusinessKey}" />
+      </bpmn:extensionElements>
+    </bpmn:callActivity>
+    <bpmn:sequenceFlow id="RCC_f2" sourceRef="RCC_Call" targetRef="RCC_End" />
+    <bpmn:endEvent id="RCC_End" />
+  </bpmn:process>
+</bpmn:definitions>

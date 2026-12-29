@@ -13,6 +13,7 @@ import org.camunda.bpm.model.bpmn.instance.camunda.CamundaIn;
 import org.camunda.bpm.model.bpmn.instance.camunda.CamundaProperties;
 import org.camunda.bpm.model.bpmn.instance.camunda.CamundaProperty;
 
+import io.vanillabp.integration.adapter.spi.workflowstart.CallingWorkflow;
 import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskWiring;
 import lombok.extern.slf4j.Slf4j;
 
@@ -365,6 +366,42 @@ public final class Camunda7CallActivities {
     return definition == null
         ? java.util.Optional.empty()
         : taskRegistry.resolve(execution.getTenantId(), definition.getKey());
+
+  }
+
+  /**
+   * The workflow whose call activity started an instance, as the core wants to know it.
+   * <p>
+   * On this engine the business key of a workflow is the id of its workflow aggregate. That holds
+   * for a process which this application serves. The key of any other caller is somebody else's
+   * name for it, so no id is reported then.
+   *
+   * @param callingExecution The execution of the call activity
+   * @param taskRegistry What the engine's definition keys are looked up in
+   * @param servedByThisApplication Whether a workflow service serves the given workflow module and
+   *          BPMN process
+   * @return The caller, or <code>null</code> where the engine cannot name its process
+   */
+  static CallingWorkflow callingWorkflowOf(
+      final DelegateExecution callingExecution,
+      final Camunda7TaskRegistry taskRegistry,
+      final java.util.function.BiPredicate<String, String> servedByThisApplication) {
+
+    final var definition = callingExecution
+        .getProcessEngineServices()
+        .getRepositoryService()
+        .getProcessDefinition(callingExecution.getProcessDefinitionId());
+    if (definition == null) {
+      return null;
+    }
+    return taskRegistry
+        .resolve(callingExecution.getTenantId(), definition.getKey())
+        .map(caller -> new CallingWorkflow(
+            caller.bpmnProcessId(), servedByThisApplication.test(caller.workflowModuleId(), caller.bpmnProcessId())
+                ? callingExecution.getProcessBusinessKey()
+                : null))
+        // a process of somebody else, which this application knows nothing about
+        .orElseGet(() -> new CallingWorkflow(definition.getKey(), null));
 
   }
 

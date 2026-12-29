@@ -279,6 +279,15 @@ final class Camunda7VersionOneKeys {
           new Rule(
               "generic-properties.properties.history-time-to-live", HISTORY_TIME_TO_LIVE_KEY),
           new Rule(
+              "generic-properties.properties.history-cleanup-batch-window-start-time", "Write "
+                  + "'vanillabp.adapters.%1$s.history-cleanup.window-start' instead."),
+          new Rule(
+              "generic-properties.properties.history-cleanup-batch-window-end-time", "Write "
+                  + "'vanillabp.adapters.%1$s.history-cleanup.window-end' instead."),
+          new Rule(
+              "generic-properties.properties.history-cleanup-degree-of-parallelism", "Write "
+                  + "'vanillabp.adapters.%1$s.history-cleanup.degree-of-parallelism' instead."),
+          new Rule(
               "generic-properties", NO_KEY_YET),
           new Rule(
               "authorization", NO_KEY_YET),

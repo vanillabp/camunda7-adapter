@@ -81,9 +81,9 @@ public final class Camunda7JobExecutorSettings {
 
   /**
    * Checks every key of the engine which the start can check before the engine exists: the key
-   * <code>history-time-to-live</code>, every key of the job executor and every additional key of
-   * a fork. All wrong values are named in one message, so one restart is enough to fix them. It
-   * runs before the platform builds the thread pool.
+   * <code>history-time-to-live</code>, the keys of the history cleanup, every key of the job
+   * executor and every additional key of a fork. All wrong values are named in one message, so
+   * one restart is enough to fix them. It runs before the platform builds the thread pool.
    *
    * @param adapterId The adapter id whose engine is being built
    * @param properties The adapter id's engine settings
@@ -100,6 +100,7 @@ public final class Camunda7JobExecutorSettings {
     Camunda7HistoryTimeToLive
         .whatIsWrongWith(adapterId, properties.getHistoryTimeToLive())
         .ifPresent(otherProblems::add);
+    otherProblems.addAll(Camunda7HistoryCleanup.problemsOf(adapterId, properties.getHistoryCleanup()));
     otherProblems.addAll(additionalSettings.problems());
     explain(adapterId, problemsOf(adapterId, properties.getJobExecutor()), otherProblems);
 

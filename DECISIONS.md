@@ -584,7 +584,8 @@ resolved against the application context. So `${failTheJobOnce}`, naming a bean 
 the engine's own `ExecutionListener`, is a normal Camunda 7 model. It is older than VanillaBP and
 none of its business. The same holds for a `camunda:class` and a `camunda:script` listener, which
 have no expression at all. None of those is read, refused or reported. Whatever resolves them keeps
-resolving them, and the key is not about them.
+resolving them, and the key is not about them. Since 2.1 a listener which names a Spring bean needs
+`beans-in-expressions: true`. Without it the model is refused.
 
 Only the task-definition route counts. `@WorkflowTask(id = ...)` names the ELEMENT, and one element
 may carry a task and a listener at once. So the element id cannot say which of the two a method
@@ -1659,7 +1660,8 @@ the aggregate shares an attribute of that name with the engine. The core answers
 this adapter's sync mode. Quarkus puts no beans into the engine's expressions, so there only the attribute counts.
 The message names the task definition, the BPMN process, the element, the workflow module, and the bean with its class
 or the attribute. It also names the ways out: rename the task definition, rename the bean or the attribute, or do not
-share the attribute.
+share the attribute. Since 2.1 a bean counts here only with `beans-in-expressions: true`. Without the key the engine
+does not ask the beans, and the method runs.
 
 **What the start cannot see.** A process variable which the model or the application creates while a workflow runs.
 It is not checked at runtime either. The documentation names the case instead. A model the engine already holds from
@@ -3021,8 +3023,8 @@ How the platforms count a declared key as read:
   configuration of static init and for the runtime configuration. Both check `vanillabp`, because
   the overlay `VanillaBpCamunda7Properties` is safe at static init. The builder tells SmallRye to
   leave `vanillabp.adapters.*.<name>` alone, for each declared name and nothing else. The engine producer reads the value with `Config`. The
-  pattern holds for every adapter id, so the producer ends the start where a declared key stands
-  below an id which is no Camunda 7 adapter, as Spring Boot does.
+  pattern holds for every adapter id, and the declared keys are part of `Camunda7ConfigurationKeys`,
+  so the platform ends the start where one stands below the id of another adapter type.
 
 A test which needs a fork's class writes the line in `META-INF/services` itself, with the file
 name taken from the class. A file in the test resources would keep its name in the sync, while
@@ -3160,51 +3162,18 @@ so this adapter depends on that snapshot until the next patch release.
 
 #### Keys of this adapter below the id of another type
 
-In an application with two adapters, the configuration classes of both together decide which keys
-are known. The overlay of this adapter knows `table-prefix` below every adapter id. So
-`vanillabp.adapters.c8.table-prefix` passes the check for unknown keys on Quarkus, and the platform
-counts it as read on Spring Boot, although nothing reads it there. This is what decision 72 already
-refuses for the keys a fork declares.
-
-So the adapter ends the start for a key of its overlay below an id which is no Camunda 7 adapter id,
-on all four levels: the adapter, the workflow module, the workflow and the task. The ids of type
-`camunda7` come from `MigrationAdapterProperties.adapterTypes()`, as everywhere. The message has the
-same words as the one for the keys of a fork.
-
-A key which another part reads as well is left alone. The Camunda 8 adapter reads `tenant-id`,
-`allow-listeners` and `accept-unscoped-identifiers` too. And a fork of Camunda 7 reads every key of
-this adapter, which matters because an application moves to a fork by running both adapters side
-by side. So the check needs to know which keys the other parts read. It takes them from their
-configuration classes, as patterns with `*` for an id. It does not list other adapters or their
-types, so the forks take the check over by the sync unchanged.
-
-- `Camunda7KeysBelowOtherAdapters` in `core` compares the keys of the configuration against the
-  patterns of this adapter and against the patterns of all other parts. It compares names the way
-  both platforms bind them: case, dashes and underscores do not matter.
-- On Quarkus only the build knows the mappings of every extension. The deployment module takes the
-  patterns from the build (`ConfigurationBuildItem`) and hands them to the recorder
-  `Camunda7QuarkusKeysOfOtherAdapters`. The engine producer runs the check at startup.
-- On Spring Boot, `Camunda7KeysBelowOtherAdaptersCheck` reads the patterns from the types of every
-  `@ConfigurationProperties` class below `vanillabp`, the way Spring Boot binds a JavaBean. It runs
-  when every singleton exists. A test showed that without it Spring Boot started with such a key.
-
-What it does not cover: in an application with three adapter types, a key which one of the other
-two reads passes below the id of the third. Only the platform could know which key belongs to which
-type, and it does not ask the adapters for that. A key of an application's own configuration class
-below `vanillabp` is not looked at on Quarkus, because the build hands over the mappings of the
-extensions only.
+The platform ends the start for such a key since 2.1. This adapter names its keys in
+`Camunda7ConfigurationKeys`. The check this adapter had before is gone.
 
 #### Where it is referred to
 
 - Decisions 69 and 72 in `DECISIONS.md` (see above).
-- `Camunda7IntegrationProcessor` (`quarkus/deployment`), its type javadoc and
-  `rememberTheKeysEachMappingReads`.
+- `Camunda7IntegrationProcessor` (`quarkus/deployment`), its type javadoc.
 - `VanillaBpCamunda7Properties#ignoreSuspendedProcessDefinitions` (`quarkus/runtime`).
-- `Camunda7KeysBelowOtherAdapters` (`core`), `Camunda7QuarkusKeysOfOtherAdapters` (`quarkus/runtime`)
-  and `Camunda7KeysBelowOtherAdaptersCheck` (`spring-boot`).
+- `Camunda7ConfigurationKeys` (`core`).
 - `README.md`, the section "A suspended version counts, and how to get past it once".
-- The tests `Camunda7KeysBelowOtherAdaptersTest` (core), `KeysBelowAnotherAdapterTypeTest`
-  (spring-boot), and in `quarkus/deployment` `Camunda7TypoInTheAdapterSectionEndsTheStartTest`,
+- The tests `EveryKeyIsNamedForThePlatformTest` (spring-boot and quarkus/deployment),
+  `KeysBelowAnotherAdapterTypeTest` (spring-boot), and in `quarkus/deployment` `Camunda7TypoInTheAdapterSectionEndsTheStartTest`,
   `Camunda7TypoInAWorkflowSectionEndsTheStartTest`,
   `Camunda7KeysBelowAnotherAdapterTypeEndTheStartTest`,
   `Camunda7EmergencyExitAsSystemPropertyTest` and

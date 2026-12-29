@@ -162,6 +162,15 @@ vanillabp:
       # without a unit ends the start; default: P180D; a process may override it via
       # camunda:historyTimeToLive
       history-time-to-live: P180D
+      # OPTIONAL: when the engine deletes history whose time to live is over. Without
+      # a window it never does, and the start says so. Times of the day as HH:mm, in
+      # quotes because YAML reads 22:00 as a number. An end which is not later than
+      # the start is on the next day
+      history-cleanup:
+        window-start: "22:00"
+        window-end: "05:00"
+        # how many jobs share the work, 1 to 8; default: 1
+        degree-of-parallelism: 1
       # how much history the engine writes: none, activity, audit, full, auto or a
       # level an engine plugin adds. The engine stores it in the database, and a
       # later start with another level fails. Default: full, as in version 1
@@ -181,6 +190,10 @@ vanillabp:
       # ONE datasource. Camunda does not create prefixed tables, so they have to exist
       # and database-schema-update has to be false - see below.
       table-prefix: NEW_
+      # OPTIONAL, Spring Boot only: an expression in a model reaches the Spring beans of
+      # the application. Default: false, and a model which names a bean does not
+      # deploy - see 'Task processing' below.
+      beans-in-expressions: true
       # OPTIONAL: the job executor waits until the next job is due instead of polling
       # every 5 to 60 seconds, and a transaction which writes a job wakes it.
       # Default: false - see 'An idle engine lets go of its database' below.
@@ -1074,24 +1087,35 @@ one which needs no variables. The message of the check before phase one says so.
 
 BPMN expressions like gateway conditions or multi-instance collections
 (`${riskAcceptable}`, `${items}`) resolve against the workflow aggregate
-which the business key identifies. They use a getter, a boolean getter or a field. On Spring
-Boot, Spring beans still resolve. VanillaBP does not serve external tasks (`camunda:topic`),
-see [External tasks](#external-tasks).
+which the business key identifies. They use a getter, a boolean getter or a field. VanillaBP does
+not serve external tasks (`camunda:topic`), see [External tasks](#external-tasks).
 
-The engine asks for a top-level name in this order: its process variables first, on Spring Boot
-the beans of the application context next, and VanillaBP's EL resolver last. Version 1 used the
-same order. So a bean or a process variable named like a task definition takes the expression
-away from the `@WorkflowTask` method, and the method never runs. Putting VanillaBP first is no
-way out. A task wired by its element id answers every name evaluated at its element, so an input
-mapping `${amount}` there would run the handler instead of reading the variable.
+An expression does not reach the beans of the application, unless the key `beans-in-expressions`
+says so. On Quarkus it never does, and the key does not exist there. `Camunda7BeansInExpressions`
+reads every place where the engine evaluates an expression. A model which names a bean ends the
+start, and the message names the element, the bean and the key. It runs when all files of the
+workflow module were read, because a variable may come from the call activity in another file. A
+version the engine already holds gets a WARN while workflows run on it. A workflow which reaches a
+bean anyway fails there, and the message names the key as well. `Camunda7TaskELResolver` takes care
+of that. It does not leave the name unresolved, because a task wired by its element id would then
+answer it with its method. The key is about expressions. A script in a model still reaches the
+beans.
+
+The engine asks for a top-level name in this order: its process variables first, with
+`beans-in-expressions` the beans of the application context next, and VanillaBP's EL resolver last.
+Version 1 used the same order and always asked the beans. So a bean or a process variable named
+like a task definition takes the expression away from the `@WorkflowTask` method, and the method
+never runs. Putting VanillaBP first is no way out. A task wired by its element id answers every name
+evaluated at its element, so an input mapping `${amount}` there would run the handler instead of
+reading the variable.
 
 The start ends instead (`Camunda7NamesHidingATask`, see decision 46 in `DECISIONS.md`). It checks the
 task definitions of every task and listener which the engine reaches through an expression, user
-tasks excluded. A task definition fails the start if a Spring bean has its name, or if the
-workflow aggregate shares an attribute of its name with the engine. Which attributes are shared
-is the core's answer under the sync mode of this adapter. Quarkus has no beans in the engine's
-expressions, so there only the attribute counts. A process variable which the model or the
-application creates while a workflow runs cannot be seen at the start, and nothing checks it.
+tasks excluded. A task definition fails the start if a Spring bean has its name and expressions
+reach beans, or if the workflow aggregate shares an attribute of its name with the engine. Which
+attributes are shared is the core's answer under the sync mode of this adapter. Quarkus has no beans
+in the engine's expressions, so there only the attribute counts. A process variable which the model
+or the application creates while a workflow runs cannot be seen at the start, and nothing checks it.
 
 ### Listeners somebody modelled
 
@@ -1119,14 +1143,11 @@ exactly one group of what it finds: a listener written as `camunda:expression` o
 `@WorkflowTask` method names. `delegateExpression="${archiveOrder}"` is served where
 `@WorkflowTask(taskDefinition = "archiveOrder")` exists, and only then.
 
-That second half keeps the feature from taking something away. A test of this repository found
-it: `repeated-delivery.bpmn` carries
-`camunda:executionListener delegateExpression="${failTheJobOnce}"`, and the name belongs to a Spring
-bean which implements the engine's own `ExecutionListener`. With Spring or CDI a delegate expression
-resolves against the application context. So that is an ordinary Camunda 7 model. It is older than
-VanillaBP and none of its business. A `camunda:class` and a `camunda:script` listener are the same
-case without an expression at all. None of them is refused or reported. Whatever resolves them
-keeps resolving them.
+That second half keeps the feature from taking something away. A listener may name a Spring bean
+which implements the engine's own `ExecutionListener`. Whether the engine resolves that bean is the
+question of the key `beans-in-expressions`, and not of this one. A `camunda:class` and a
+`camunda:script` listener have no expression at all. The engine runs them, and none of them is
+refused or reported. `repeated-delivery.bpmn` carries one with a class.
 
 Only the task-definition route counts, and `workflowTaskHandlerExists` is asked with it.
 `@WorkflowTask(id = ...)` names the ELEMENT. One element may carry a task and a listener at once,
@@ -2202,8 +2223,8 @@ no eventual-consistency lag and no application-version boundary.
   `error` carries the message of an OPEN incident of that activity.
 - **History level matters:** with history level `none` no element history exists. Then the
   adapter reports the definition and a `null` element history, and it does not fail. Ended
-  workflows stay viewable until the `history-time-to-live` cleanup removes them. After that the
-  core raises the guiding `WorkflowNotFoundException`.
+  workflows stay viewable until the cleanup of the history (`history-cleanup`) removes them.
+  After that the core raises the guiding `WorkflowNotFoundException`.
 - Because history is queried, this adapter also reports ENDED workflows as `COMPLETED` to
   VanillaBP's BPMS election (not as "unknown"). This makes viewing ended workflows work. It also
   keeps a re-dispatched start from starting a second instance of a workflow which already ran to

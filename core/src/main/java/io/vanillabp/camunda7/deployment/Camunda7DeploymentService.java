@@ -477,6 +477,14 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
       // the parse listener runs for every model the engine parses. Only a process which the
       // application claims gets anything from it (see decision 43 of DECISIONS.md)
       taskRegistry.setClaimedProcesses(workflowTaskWiring::isClaimedByAWorkflowService);
+      // a workflow of version 1 has no variable for a shared attribute. The EL resolver has to
+      // tell the name of such an attribute from the name of a bean
+      taskRegistry
+          .setSharedAttributes((
+              workflowModuleId,
+              bpmnProcessId,
+              attribute) -> sharedAttributesAmong(workflowModuleId, bpmnProcessId, List.of(attribute))
+                  .contains(attribute));
       // every inbound delivery reports which adapter it came from
       taskRegistry.setAdapterId(adapterId);
       // the EL resolver builds the task behavior. It needs both to raise a BPMN error which
@@ -1023,9 +1031,9 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
 
   /**
    * The class of the bean the engine resolves a name to, before it asks this adapter. Only
-   * the Spring Boot module has such beans. The engine there resolves every bean of the
-   * application context by its name. Without a platform module handing one over, no name is
-   * a bean.
+   * the Spring Boot module has such beans, and only where the application asked for them with
+   * <code>beans-in-expressions</code>. The engine then resolves every bean of the application
+   * context by its name. Without a platform module handing one over, no name is a bean.
    */
   private java.util.function.Function<String, java.util.Optional<Class<?>>> classOfTheBeanNamed = name -> java.util.Optional
       .empty();
@@ -1041,6 +1049,184 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
       final java.util.function.Function<String, java.util.Optional<Class<?>>> classOfTheBeanNamed) {
 
     this.classOfTheBeanNamed = classOfTheBeanNamed;
+
+  }
+
+  /**
+   * The class of the bean of a name which the engine does NOT resolve. Only the Spring Boot
+   * module hands one over, and only without <code>beans-in-expressions</code>. On Quarkus the
+   * engine never resolved a bean, so there is nothing to look for.
+   */
+  private java.util.function.Function<String, java.util.Optional<Class<?>>> classOfTheBeanOutOfReach = name -> java.util.Optional
+      .empty();
+
+  /**
+   * Hands over how to find a bean which the expressions of a model do not reach. The startup
+   * checks need it to find the models which name one.
+   *
+   * @param classOfTheBeanOutOfReach The class of the bean of a name, empty where the application
+   *          has no bean of that name
+   */
+  public void setClassOfTheBeanOutOfReach(
+      final java.util.function.Function<String, java.util.Optional<Class<?>>> classOfTheBeanOutOfReach) {
+
+    this.classOfTheBeanOutOfReach = classOfTheBeanOutOfReach;
+
+  }
+
+  /**
+   * Ends the deployment where a model of this module names a bean which the engine does not
+   * resolve. All such models are named in one message.
+   * <p>
+   * It runs when every file of the module was read, and not while one of them is wired. The
+   * files arrive one after the other, and a process may get a variable from another file: from
+   * the call activity which calls it, or from the signal it waits for. Asked earlier, the order of
+   * the files would decide whether such a variable is taken for a bean.
+   *
+   * @param workflowModuleId The workflow module ID
+   * @param context What this boot deploys
+   */
+  private void refuseModelsNamingABeanOutOfReach(
+      final String workflowModuleId,
+      final Camunda7ProcessingContext context) {
+
+    final var models = context.getResourcesByFilename().values();
+    final var beansByPlace = new java.util.LinkedHashMap<String, List<Camunda7BeansInExpressions.NamedBean>>();
+    context
+        .getResourcesByFilename()
+        .forEach((
+            filename,
+            model) -> context
+                .getDeployedProcessIds()
+                .forEach(bpmnProcessId -> {
+                  final var claimed = workflowTaskWiring.isClaimedByAWorkflowService(workflowModuleId, bpmnProcessId);
+                  final var beans = beansOutOfReachNamedBy(
+                      workflowModuleId, bpmnProcessId, claimed, model, models, context.getDeployedProcessIds());
+                  if (beans.isEmpty()) {
+                    return;
+                  }
+                  if (claimed) {
+                    beansByPlace.put("BPMN process '%s' (file '%s')".formatted(bpmnProcessId, filename), beans);
+                    return;
+                  }
+                  // somebody else's model, so nothing is refused (see decision 43 in the
+                  // repository's DECISIONS.md). But it is this adapter which keeps the beans
+                  // away from it
+                  log.warn(
+                      "Camunda7[{}]: {}",
+                      adapterId,
+                      Camunda7BeansInExpressions
+                          .warningAboutAnUnclaimedProcess(beans, bpmnProcessId, workflowModuleId, adapterId));
+                }));
+    context
+        .getDecisionsByFilename()
+        .forEach((
+            filename,
+            dmn) -> {
+          // a decision belongs to no process. So an attribute counts as shared where the
+          // workflow aggregate of any process of the module shares it
+          final var beans = Camunda7BeansInExpressions
+              .inDecisions(
+                  dmn,
+                  models,
+                  classOfTheBeanOutOfReach,
+                  names -> attributesOfAnyProcessAmong(workflowModuleId, context.getDeployedProcessIds(), names));
+          if (!beans.isEmpty()) {
+            beansByPlace.put("DMN file '%s'".formatted(filename), beans);
+          }
+        });
+    if (!beansByPlace.isEmpty()) {
+      throw new IllegalStateException(
+          Camunda7BeansInExpressions.refusal(beansByPlace, workflowModuleId, adapterId));
+    }
+
+  }
+
+  /**
+   * The beans which the expressions of a process name although the engine does not resolve
+   * them. What a method, a variable of a model or a shared attribute answers is not among them.
+   *
+   * @param workflowModuleId The workflow module ID
+   * @param bpmnProcessId The PLAIN BPMN process ID
+   * @param claimed Whether a <code>&#64;WorkflowService</code> claims the process. Without one it
+   *          has no method and no workflow aggregate
+   * @param model The model, of this boot or one the engine holds
+   * @param models Every model which may write a variable of this process
+   * @param bpmnProcessIds The PLAIN IDs of the processes of those models
+   * @return The findings, empty also where the model does not hold the process
+   */
+  private List<Camunda7BeansInExpressions.NamedBean> beansOutOfReachNamedBy(
+      final String workflowModuleId,
+      final String bpmnProcessId,
+      final boolean claimed,
+      final BpmnModelInstance model,
+      final java.util.Collection<BpmnModelInstance> models,
+      final java.util.Collection<String> bpmnProcessIds) {
+
+    return Camunda7BeansInExpressions
+        .in(
+            model,
+            scopedProcessId(workflowModuleId, bpmnProcessId),
+            models,
+            classOfTheBeanOutOfReach,
+            (
+                taskDefinition,
+                elementId) -> claimed && aMethodServes(workflowModuleId, bpmnProcessId, taskDefinition, elementId),
+            names -> {
+              // where a model hands every variable over, the attributes of another process
+              // arrive here as well
+              if (Camunda7BeansInExpressions.everyVariableIsHandedOverIn(models)) {
+                return attributesOfAnyProcessAmong(
+                    workflowModuleId,
+                    Stream.concat(Stream.of(bpmnProcessId), bpmnProcessIds.stream()).distinct().toList(),
+                    names);
+              }
+              return claimed
+                  ? sharedAttributesAmong(workflowModuleId, bpmnProcessId, names)
+                  : List.of();
+            });
+
+  }
+
+  /**
+   * Which of the given names are attributes the workflow aggregate of any claimed process shares
+   * with the engine.
+   */
+  private java.util.Collection<String> attributesOfAnyProcessAmong(
+      final String workflowModuleId,
+      final java.util.Collection<String> bpmnProcessIds,
+      final java.util.Collection<String> names) {
+
+    return bpmnProcessIds
+        .stream()
+        .filter(bpmnProcessId -> workflowTaskWiring.isClaimedByAWorkflowService(workflowModuleId, bpmnProcessId))
+        .flatMap(bpmnProcessId -> sharedAttributesAmong(workflowModuleId, bpmnProcessId, names).stream())
+        .toList();
+
+  }
+
+  /**
+   * Which of the given names are attributes the workflow aggregate shares with the engine. The
+   * core answers a type exactly for the names whose value reaches the engine. That is the set of
+   * process variables the aggregate writes, under the sync mode which applies.
+   *
+   * @param workflowModuleId The workflow module ID
+   * @param bpmnProcessId The PLAIN BPMN process ID
+   * @param names The names asked about
+   * @return The shared ones among them
+   */
+  private java.util.Collection<String> sharedAttributesAmong(
+      final String workflowModuleId,
+      final String bpmnProcessId,
+      final java.util.Collection<String> names) {
+
+    return workflowTaskWiring
+        .declaredTypesOfWorkflowAggregatePaths(
+            workflowModuleId,
+            bpmnProcessId,
+            names,
+            io.vanillabp.camunda7.processservice.Camunda7ProcessService.SYNC_MODE)
+        .keySet();
 
   }
 
@@ -1070,15 +1256,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
     if (names.isEmpty()) {
       return;
     }
-    // the core answers a type exactly for the names whose value reaches the engine. That is
-    // the set of process variables the aggregate writes, under the sync mode which applies
-    final var sharedAttributes = workflowTaskWiring
-        .declaredTypesOfWorkflowAggregatePaths(
-            workflowModuleId,
-            bpmnProcessId,
-            names,
-            io.vanillabp.camunda7.processservice.Camunda7ProcessService.SYNC_MODE)
-        .keySet();
+    final var sharedAttributes = sharedAttributesAmong(workflowModuleId, bpmnProcessId, names);
     final var findings = Camunda7NamesHidingATask
         .findings(connectables, bpmnProcessId, workflowModuleId, sharedAttributes, classOfTheBeanNamed);
     if (!findings.isEmpty()) {
@@ -1606,7 +1784,8 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
             // other one. The core holds the rule for every task and refuses a method next to
             // the line. Nothing here subscribes to the topic
             final var externalTask = new BpmnTaskSpec(
-                task.getId(), topic, false, null, Camunda7MultiInstanceItems.elementsWithoutAnItemAround(task));
+                task.getId(), topic, false, null, Camunda7MultiInstanceItems.elementsWithoutAnItemAround(task))
+                .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(task));
             if (workflowTaskWiring.isImplementedExternally(adapterId, workflowModuleId, bpmnProcessId, externalTask)) {
               specs.add(externalTask);
               return;
@@ -1657,7 +1836,8 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
             specs
                 .add(new BpmnTaskSpec(
                     task.getId(), null, false, null, Camunda7MultiInstanceItems
-                        .elementsWithoutAnItemAround(task)));
+                        .elementsWithoutAnItemAround(task))
+                    .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(task)));
             return;
           }
           final String taskDefinition;
@@ -1689,11 +1869,14 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
           }
           // which rounds this task iterates in without being handed their value. The core
           // checks this against the methods which serve a version the engine still holds. A
-          // method which reads the item of such an element would be given null
+          // method which reads the item of such an element would be given null. And all rounds
+          // it iterates in. The core warns about a method which names an element none of its
+          // tasks runs in
           specs
               .add(new BpmnTaskSpec(
                   task.getId(), taskDefinition, false, null, Camunda7MultiInstanceItems
-                      .elementsWithoutAnItemAround(task)));
+                      .elementsWithoutAnItemAround(task))
+                  .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(task)));
           if (connectables != null) {
             connectables.add(new Camunda7TaskConnectable(
                 workflowModuleId, bpmnProcessId, scopedBpmnProcessId, task.getId(), taskDefinition, type));
@@ -1716,7 +1899,8 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
           specs
               .add(new BpmnTaskSpec(
                   task.getId(), formKey, true, null, Camunda7MultiInstanceItems
-                      .elementsWithoutAnItemAround(task)));
+                      .elementsWithoutAnItemAround(task))
+                  .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(task)));
           if (connectables != null) {
             connectables.add(new Camunda7TaskConnectable(
                 workflowModuleId, bpmnProcessId, scopedBpmnProcessId, task
@@ -1870,12 +2054,11 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
         .filter(listener -> listener.implementation().servable())
         .filter(listener -> listener.taskDefinition() != null)
         // and here is the line which decides. A listener is this application's business
-        // where a @WorkflowTask method names its task definition, and nobody else's. The
-        // engine itself resolves everything else a delegate expression can name: a Spring
-        // bean, a CDI bean, a class, a script. That is an ordinary Camunda 7 model, and this
-        // adapter has no business taking it away. Only the task-definition route counts.
-        // @WorkflowTask(id = ...) names the ELEMENT, and an element may carry a task and a
-        // listener at once
+        // where a @WorkflowTask method names its task definition, and nobody else's. A class
+        // or a script belongs to the engine, and so does a Spring bean where the application
+        // lets its expressions reach beans. Where it does not, another check refuses the bean.
+        // Only the task-definition route counts. @WorkflowTask(id = ...) names the ELEMENT,
+        // and an element may carry a task and a listener at once
         .filter(listener -> workflowTaskInvoker
             .workflowTaskHandlerExists(workflowModuleId, bpmnProcessId, listener.taskDefinition()))
         .toList();
@@ -1903,10 +2086,13 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
           // holds. A listener method reads it the same way as a task's method does. It is read
           // off the element, not passed along with the listener. The collection above reads
           // the BPMN for the id, and the id is all it needs
+          final var elementOfTheListener = model.getModelElementById(listener.elementId());
           specs
-              .add(BpmnTaskSpec.listener(
-                  listener.elementId(), listener.taskDefinition(), Camunda7MultiInstanceItems
-                      .elementsWithoutAnItemAround(model.getModelElementById(listener.elementId()))));
+              .add(BpmnTaskSpec
+                  .listener(
+                      listener.elementId(), listener.taskDefinition(), Camunda7MultiInstanceItems
+                          .elementsWithoutAnItemAround(elementOfTheListener))
+                  .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(elementOfTheListener)));
           if (context != null) {
             context.recordModelledListener(listener);
           }
@@ -2006,9 +2192,8 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
         %s
         What it costs: %s
         %s
-        Only a listener a @WorkflowTask method names is this message about. A listener whose \
-        expression names something else - a Spring bean, a CDI bean, a class, a script - is resolved \
-        by the engine and VanillaBP says nothing about it; and a listener VanillaBP or one of its \
+        Only a listener a @WorkflowTask method names is this message about. A listener with a \
+        class or a script belongs to the engine; and a listener VanillaBP or one of its \
         extensions attaches is never written into the BPMN at all."""
         .formatted(
             bpmnProcessId,
@@ -2913,6 +3098,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
                   workflowModuleId, processId))
               .toList());
     }
+    refuseModelsNamingABeanOutOfReach(workflowModuleId, bpmsProcessingContext);
     var deploymentBuilder = repositoryService
         .createDeployment()
         .name(workflowModuleId)
@@ -3096,8 +3282,9 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
     wireTheProcessesNobodyDeployed(workflowModuleId);
 
     // a version deployed by an earlier generation of the application may carry a standard
-    // loop. The workflows on it repeat nothing
-    warnAboutStandardLoopsOfHeldVersions(workflowModuleId);
+    // loop, and the workflows on it repeat nothing. Or it may name a bean which an expression
+    // does not reach any more, and the workflows on it fail there
+    warnAboutVersionsTheEngineHolds(workflowModuleId, bpmsProcessingContext);
 
     // asynchronous continuations (async-before/after, timers) run on the engine's job
     // executor. It is only started at this point. The platform builds the engine with the
@@ -3215,46 +3402,89 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
   private final Map<String, java.util.Set<String>> processesWiredByModule = new java.util.concurrent.ConcurrentHashMap<>();
 
   /**
-   * Warns about each version which the engine holds, carries a standard loop and still has
-   * running workflows. Such a model was deployed before this adapter refused it, by version 1
-   * or by an older snapshot. Nobody can change it any more. So this is a warning, not a
-   * refusal. A version which no workflow runs on any more is passed over, because it cannot
-   * do any harm.
+   * Warns about each version which the engine holds, has running workflows and would be refused
+   * if this boot deployed it: because of a standard loop, or because an expression names a bean
+   * which the engine does not resolve. Such a model was deployed by version 1 or by an older
+   * release of this adapter. Nobody can change it any more. So this is a warning, not a refusal.
+   * A version which no workflow runs on any more is passed over, because it cannot do any harm.
    * <p>
-   * The models are read first. Workflows are counted only where a model carries the marker.
-   * The engine caches a model it was asked for, and the core's startup check reads the same
-   * versions anyway.
+   * The models are read first. Workflows are counted only where a model has a finding. The engine
+   * caches a model it was asked for, and the core's startup check reads the same versions anyway.
    *
    * @param workflowModuleId The workflow module which is about to process workflows
+   * @param context What this boot deployed. A new version of a caller may hand a variable to an
+   *          old version of the called process
    */
-  private void warnAboutStandardLoopsOfHeldVersions(
-      final String workflowModuleId) {
+  private void warnAboutVersionsTheEngineHolds(
+      final String workflowModuleId,
+      final Camunda7ProcessingContext context) {
 
     final var bpmnProcessIds = new java.util.TreeSet<String>(
         processesWiredByModule.getOrDefault(workflowModuleId, java.util.Set.of()));
     bpmnProcessIds.addAll(workflowTaskWiring.taskWiringOfProcessesNobodyDeployed(workflowModuleId).keySet());
-    for (final var bpmnProcessId : bpmnProcessIds) {
-      final var scopedBpmnProcessId = scopedProcessId(workflowModuleId, bpmnProcessId);
-      processVersions
-          .definitionIdsHeldUnder(workflowModuleId, bpmnProcessId)
-          .forEach((
-              version,
-              definitionId) -> {
-            final var standardLoops = Camunda7StandardLoops
-                .elementIdsOf(repositoryService.getBpmnModelInstance(definitionId), scopedBpmnProcessId);
-            if (standardLoops.isEmpty()) {
-              return;
-            }
-            final var running = processVersions.activeInstanceCountOf(workflowModuleId, bpmnProcessId, version);
-            if ((running != null) && (running == 0L)) {
-              return;
-            }
-            log.warn(
-                "Camunda7[{}]: {}",
-                adapterId,
-                Camunda7StandardLoops
-                    .warningAboutAHeldVersion(standardLoops, version, bpmnProcessId, workflowModuleId, running));
-          });
+    final var heldVersions = bpmnProcessIds
+        .stream()
+        .flatMap(bpmnProcessId -> processVersions
+            .definitionIdsHeldUnder(workflowModuleId, bpmnProcessId)
+            .entrySet()
+            .stream()
+            .map(definition -> new HeldVersion(
+                bpmnProcessId, definition.getKey(), repositoryService.getBpmnModelInstance(definition.getValue()))))
+        .toList();
+    // all of them first, for the same reason as at the deployment: any of them may write a
+    // variable another one reads
+    final var models = Stream
+        .concat(
+            context == null
+                ? Stream.<BpmnModelInstance>empty()
+                : context.getResourcesByFilename().values().stream(),
+            heldVersions.stream().map(HeldVersion::model))
+        .toList();
+    heldVersions
+        .forEach(held -> warnAboutTheHeldVersion(workflowModuleId, held, models, bpmnProcessIds));
+
+  }
+
+  /** One version of a process which the engine holds, with its model. */
+  private record HeldVersion(
+                             String bpmnProcessId,
+                             String version,
+                             BpmnModelInstance model) {
+  }
+
+  private void warnAboutTheHeldVersion(
+      final String workflowModuleId,
+      final HeldVersion held,
+      final java.util.Collection<BpmnModelInstance> models,
+      final java.util.Collection<String> bpmnProcessIds) {
+
+    final var bpmnProcessId = held.bpmnProcessId();
+    final var version = held.version();
+    final var standardLoops = Camunda7StandardLoops
+        .elementIdsOf(held.model(), scopedProcessId(workflowModuleId, bpmnProcessId));
+    final var beansOutOfReach = beansOutOfReachNamedBy(
+        workflowModuleId, bpmnProcessId, true, held.model(), models, bpmnProcessIds);
+    if (standardLoops.isEmpty() && beansOutOfReach.isEmpty()) {
+      return;
+    }
+    final var running = processVersions.activeInstanceCountOf(workflowModuleId, bpmnProcessId, version);
+    if ((running != null) && (running == 0L)) {
+      return;
+    }
+    if (!standardLoops.isEmpty()) {
+      log.warn(
+          "Camunda7[{}]: {}",
+          adapterId,
+          Camunda7StandardLoops
+              .warningAboutAHeldVersion(standardLoops, version, bpmnProcessId, workflowModuleId, running));
+    }
+    if (!beansOutOfReach.isEmpty()) {
+      log.warn(
+          "Camunda7[{}]: {}",
+          adapterId,
+          Camunda7BeansInExpressions
+              .warningAboutAHeldVersion(
+                  beansOutOfReach, version, bpmnProcessId, workflowModuleId, adapterId, running));
     }
 
   }

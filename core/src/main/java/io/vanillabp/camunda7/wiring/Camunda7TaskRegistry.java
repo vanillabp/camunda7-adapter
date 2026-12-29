@@ -204,6 +204,58 @@ public class Camunda7TaskRegistry {
   }
 
   /**
+   * Who knows the attributes a workflow aggregate shares with the engine.
+   */
+  @FunctionalInterface
+  public interface SharedAttributes {
+
+    /**
+     * Whether the workflow aggregate of a process shares an attribute with the engine.
+     *
+     * @param workflowModuleId The workflow module id
+     * @param bpmnProcessId The plain BPMN process id
+     * @param attribute The name of the attribute
+     * @return Whether its value is written as a process variable
+     */
+    boolean isShared(
+        String workflowModuleId,
+        String bpmnProcessId,
+        String attribute);
+
+  }
+
+  private SharedAttributes sharedAttributes;
+
+  /**
+   * Hands over who knows the shared attributes. That is the core.
+   *
+   * @param sharedAttributes Who answers
+   */
+  public void setSharedAttributes(
+      final SharedAttributes sharedAttributes) {
+
+    this.sharedAttributes = sharedAttributes;
+
+  }
+
+  /**
+   * Whether a name is an attribute the workflow aggregate of a process shares with the engine.
+   *
+   * @param workflowModuleId The workflow module id
+   * @param bpmnProcessId The plain BPMN process id
+   * @param name The name an expression asks for
+   * @return Whether it is one, <code>false</code> where nobody handed over an answer (tests)
+   */
+  public boolean isASharedAttribute(
+      final String workflowModuleId,
+      final String bpmnProcessId,
+      final String name) {
+
+    return (sharedAttributes != null) && sharedAttributes.isShared(workflowModuleId, bpmnProcessId, name);
+
+  }
+
+  /**
    * The one question about a pair of BPMN processes which is needed again after the
    * application has started: do they work on the same workflow aggregate.
    */

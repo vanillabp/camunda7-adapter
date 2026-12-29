@@ -104,6 +104,15 @@ final class Camunda7EngineExtensionKeys {
               "generic-config.history-time-to-live", "Write 'vanillabp.adapters.%1$s.history-time-to-live' instead. "
                   + "It takes an ISO-8601 duration of whole days: write 'P30D' for 30 days."),
           new Rule(
+              "generic-config.history-cleanup-batch-window-start-time", "Write "
+                  + "'vanillabp.adapters.%1$s.history-cleanup.window-start' instead."),
+          new Rule(
+              "generic-config.history-cleanup-batch-window-end-time", "Write "
+                  + "'vanillabp.adapters.%1$s.history-cleanup.window-end' instead."),
+          new Rule(
+              "generic-config.history-cleanup-degree-of-parallelism", "Write "
+                  + "'vanillabp.adapters.%1$s.history-cleanup.degree-of-parallelism' instead."),
+          new Rule(
               "generic-config.history", "Write 'vanillabp.adapters.%1$s.history-level' instead."),
           new Rule(
               "generic-config.database-table-prefix", "Write 'vanillabp.adapters.%1$s.table-prefix' instead. Note "

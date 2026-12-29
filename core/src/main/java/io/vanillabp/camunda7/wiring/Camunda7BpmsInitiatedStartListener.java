@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import io.vanillabp.integration.adapter.spi.workflowstart.BpmsInitiatedStartContext;
 import io.vanillabp.integration.adapter.spi.workflowstart.BpmsInitiatedStartInvoker;
+import io.vanillabp.integration.adapter.spi.workflowstart.CallingWorkflow;
 import io.vanillabp.spi.service.BpmsStartTrigger;
 
 /**
@@ -321,6 +322,10 @@ public class Camunda7BpmsInitiatedStartListener implements ExecutionListener {
     // mappings, and for a signal the payload the broadcast carried
     final Map<String, Object> variables = new HashMap<>(execution.getVariables());
     final var startEventId = execution.getCurrentActivityId();
+    final var callingExecution = theExecutionWhichCalledThisOne(execution);
+    final var callingWorkflow = callingExecution == null
+        ? null
+        : Camunda7CallActivities.callingWorkflowOf(callingExecution, taskRegistry, servedByThisApplication);
 
     return new BpmsInitiatedStartContext() {
 
@@ -351,6 +356,13 @@ public class Camunda7BpmsInitiatedStartListener implements ExecutionListener {
         // caller goes by, where the called process continues that business case. The core
         // reads it and decides from it what this start is
         return businessKey;
+      }
+
+      @Override
+      public CallingWorkflow getCallingWorkflow() {
+        // the caller may hand all its variables over, and the id of its aggregate is one of
+        // them. The core tells by this answer that it is not the id of this workflow
+        return callingWorkflow;
       }
 
       @Override

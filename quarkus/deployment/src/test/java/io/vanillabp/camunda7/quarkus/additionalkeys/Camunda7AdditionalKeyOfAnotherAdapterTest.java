@@ -24,12 +24,10 @@ public class Camunda7AdditionalKeyOfAnotherAdapterTest {
       .assertException(throwable -> {
         final var message = Camunda7AdditionalKeysApplication.messagesOf(throwable);
         Assertions.assertTrue(
-            message.contains("'"
-                + ELSEWHERE
-                + "': adapter 'elsewhere' is no Camunda 7 adapter, so nothing reads this key."),
+            message.contains(ELSEWHERE),
             () -> "expected the guiding startup failure but got:\n"
                 + message);
-        Assertions.assertTrue(message.contains("Write each of them below a Camunda 7 adapter id (c7)"), message);
+        Assertions.assertTrue(message.contains("Write it below 'c7', or remove it."), message);
       });
 
   @Test

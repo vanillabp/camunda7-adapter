@@ -98,16 +98,6 @@ public class Camunda7EngineProducer {
         .sorted()
         .toList();
 
-    // a key a fork declares stands below every adapter id for the check of unknown keys. Below
-    // an id of another type nothing reads it, so it ends the start
-    Camunda7QuarkusAdditionalKeys
-        .endTheStartOnKeysOfOtherAdapters(camunda7AdapterIds, ConfigProvider.getConfig().getPropertyNames());
-
-    // a key of this adapter below an id of another type passes the check for unknown keys,
-    // because the mapping of this adapter knows it below every id. Nothing reads it there
-    Camunda7QuarkusKeysOfOtherAdapters.endTheStartOnKeysBelowOtherAdapters(
-        camunda7AdapterIds, ConfigProvider.getConfig().getPropertyNames());
-
     // a key of the engine's own Quarkus extension would change nothing, and Quarkus only
     // warns about it. So it ends the start, with what to write instead
     if (!camunda7AdapterIds.isEmpty()) {
@@ -215,6 +205,20 @@ public class Camunda7EngineProducer {
   }
 
   /**
+   * Names the keys this adapter reads. The platform ends the start for one of them below the id of
+   * another adapter type.
+   *
+   * @return The keys, with the ones a fork declares
+   */
+  @Produces
+  @Singleton
+  public io.vanillabp.integration.adapter.spi.AdapterConfigurationKeys camunda7ConfigurationKeys() {
+
+    return io.vanillabp.camunda7.engine.Camunda7ConfigurationKeys.with(Camunda7QuarkusAdditionalKeys.declaredNames());
+
+  }
+
+  /**
    * Copies the keys of the job executor which are set. A key which is not set keeps the default
    * of the platform-neutral model.
    */
@@ -261,6 +265,12 @@ public class Camunda7EngineProducer {
     keys.dmnFeelLegacyBehavior().ifPresent(properties::setDmnFeelLegacyBehavior);
     keys.allowPluginsToChangeAdapterSettings().ifPresent(properties::setAllowPluginsToChangeAdapterSettings);
     toJobExecutorProperties(keys.jobExecutor(), properties.getJobExecutor());
+    final var historyCleanup = keys.historyCleanup();
+    if (historyCleanup != null) {
+      historyCleanup.windowStart().ifPresent(properties.getHistoryCleanup()::setWindowStart);
+      historyCleanup.windowEnd().ifPresent(properties.getHistoryCleanup()::setWindowEnd);
+      historyCleanup.degreeOfParallelism().ifPresent(properties.getHistoryCleanup()::setDegreeOfParallelism);
+    }
     // the named plugin sections are copied onto the platform-neutral model. So the core
     // builds and configures them the same way on both platforms
     properties

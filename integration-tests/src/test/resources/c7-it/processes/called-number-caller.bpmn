@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  id="Definitions_CalledNumberCaller"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+  <!-- hands every variable, the id of its aggregate among them, to a process which has a
+       workflow aggregate of its own. Both ids are numbers -->
+  <bpmn:process id="CalledNumberCallerProcess" isExecutable="true">
+    <bpmn:startEvent id="CNC_Start" />
+    <bpmn:sequenceFlow id="CNC_f1" sourceRef="CNC_Start" targetRef="CNC_Call" />
+    <bpmn:callActivity id="CNC_Call" calledElement="CalledNumberChildProcess">
+      <bpmn:extensionElements>
+        <camunda:in variables="all" />
+      </bpmn:extensionElements>
+    </bpmn:callActivity>
+    <bpmn:sequenceFlow id="CNC_f2" sourceRef="CNC_Call" targetRef="CNC_End" />
+    <bpmn:endEvent id="CNC_End" />
+  </bpmn:process>
+</bpmn:definitions>

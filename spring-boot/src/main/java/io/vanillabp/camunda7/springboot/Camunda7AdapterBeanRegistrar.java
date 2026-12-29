@@ -17,11 +17,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import io.vanillabp.camunda7.deployment.Camunda7DeploymentService;
 import io.vanillabp.camunda7.engine.Camunda7AdditionalSettings;
+import io.vanillabp.camunda7.engine.Camunda7ConfigurationKeys;
 import io.vanillabp.camunda7.engine.Camunda7EngineProperties;
 import io.vanillabp.camunda7.engine.Camunda7InstanceIdentity;
 import io.vanillabp.camunda7.processservice.Camunda7ProcessService;
 import io.vanillabp.camunda7.springboot.engine.Camunda7EngineHolder;
 import io.vanillabp.integration.adapter.AdapterBeanRegistrarSupport;
+import io.vanillabp.integration.adapter.spi.AdapterConfigurationKeys;
 import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskInvoker;
 import io.vanillabp.integration.config.EmptySections;
 
@@ -97,15 +99,14 @@ public class Camunda7AdapterBeanRegistrar implements BeanRegistrar {
           whereTheSwitchIsSetAsConfiguration(environment));
     }
 
-    // a key of this adapter below an id of another type is bound by the overlay, so the
-    // platform counts it as read. Nothing reads it there, so it ends the start
-    if (!camunda7AdapterIds.isEmpty()) {
-      registry.registerBean(
-          "Camunda7_KeysBelowOtherAdaptersCheck",
-          Camunda7KeysBelowOtherAdaptersCheck.class,
-          spec -> spec.supplier(supplierContext -> new Camunda7KeysBelowOtherAdaptersCheck(
-              camunda7AdapterIds, environment)));
-    }
+    // which keys this adapter reads. The platform ends the start for one of them below the id
+    // of another adapter type, also where no id has this type
+    final var keysOfThisAdapter = Camunda7ConfigurationKeys
+        .with(Camunda7AdditionalSettings.namesOf(Camunda7AdditionalSettings.load(applicationClassLoader())));
+    registry.registerBean(
+        "Camunda7_ConfigurationKeys",
+        AdapterConfigurationKeys.class,
+        spec -> spec.supplier(supplierContext -> keysOfThisAdapter));
 
     camunda7AdapterIds
         .forEach(adapterId -> {
@@ -226,9 +227,16 @@ public class Camunda7AdapterBeanRegistrar implements BeanRegistrar {
                         workflowModuleId,
                         bpmnProcessId) -> deploymentOverlay
                             .allowListenersFor(adapterId, workflowModuleId, bpmnProcessId));
-                // a Spring bean named like a task definition takes the expression away
-                // from the method. The startup check asks the context the engine asks
-                deploymentService.setClassOfTheBeanNamed(engine::classOfTheBeanNamed);
+                // either the engine resolves Spring beans, and one named like a task definition
+                // takes the expression away from the method. Or it does not, and a model which
+                // names a bean cannot run. The startup checks ask the context the engine asks
+                if (deploymentOverlay
+                    .enginePropertiesFor(adapterId)
+                    .isBeansInExpressions()) {
+                  deploymentService.setClassOfTheBeanNamed(engine::classOfTheBeanNamed);
+                } else {
+                  deploymentService.setClassOfTheBeanOutOfReach(engine::classOfTheBeanNamed);
+                }
                 // a key at a level which does not read it would change nothing in silence
                 io.vanillabp.camunda7.wiring.Camunda7Listeners.refuseKeysSetAtTaskLevel(
                     adapterId,

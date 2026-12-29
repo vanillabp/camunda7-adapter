@@ -502,6 +502,45 @@ public interface VanillaBpCamunda7Properties {
      */
     Camunda7JobExecutorKeys jobExecutor();
 
+    /**
+     * OPTIONAL: when the engine deletes the history whose time to live is over. Without a window
+     * it never does. See {@code Camunda7HistoryCleanupProperties}.
+     *
+     * @return The keys below <code>history-cleanup</code>
+     */
+    Camunda7HistoryCleanupKeys historyCleanup();
+
+  }
+
+  /**
+   * The keys of one <code>vanillabp.adapters.&lt;id&gt;.history-cleanup</code> section. They are the
+   * same as on Spring Boot, and nothing is set by default.
+   */
+  interface Camunda7HistoryCleanupKeys {
+
+    /**
+     * The time of day the cleanup starts at, as <code>HH:mm</code>. Write it in quotes, because
+     * YAML reads <code>22:00</code> as a number.
+     *
+     * @return The time as written, empty where it is not set
+     */
+    Optional<String> windowStart();
+
+    /**
+     * The time of day the cleanup stops at, as <code>HH:mm</code>. An end which is not later than
+     * the start is on the next day.
+     *
+     * @return The time as written, empty where it is not set
+     */
+    Optional<String> windowEnd();
+
+    /**
+     * How many jobs share the work, 1 to 8. The engine uses 1 where it is not set.
+     *
+     * @return The configured number, empty where it is not set
+     */
+    Optional<Integer> degreeOfParallelism();
+
   }
 
   /**

@@ -208,6 +208,7 @@ public class Camunda7VersionOneKeysTest {
         "camunda.bpm.id-generator",
         "camunda.bpm.generic-properties.properties.enable-exceptions-after-unhandled-bpmn-error",
         "camunda.bpm.generic-properties.properties.historyTimeToLive",
+        "camunda.bpm.generic-properties.properties.historyCleanupBatchWindowStartTime",
         "camunda.bpm.authorization.enabled",
         "camunda.bpm.default-number-of-retries",
         "camunda.bpm.eventing.task",
@@ -236,6 +237,10 @@ public class Camunda7VersionOneKeysTest {
             + noKeyYet),
         message);
     // the one generic property which has a key of its own, in the spelling of the engine's setter
+    Assertions.assertTrue(message.contains(
+        "'camunda.bpm.generic-properties.properties.historyCleanupBatchWindowStartTime': Write "
+            + "'vanillabp.adapters.c7.history-cleanup.window-start' instead."),
+        message);
     Assertions.assertTrue(message.contains("'camunda.bpm.generic-properties.properties.historyTimeToLive': Write "
         + "'vanillabp.adapters.c7.history-time-to-live' instead. Its value is an ISO-8601 duration of whole days "
         + "now: write 'P30D' for 30 days."), message);

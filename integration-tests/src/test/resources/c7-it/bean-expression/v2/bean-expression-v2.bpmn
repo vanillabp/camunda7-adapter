@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Version 2 names no bean any more -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_BeanExpression" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:message id="Msg_BeanExpressionContinue" name="BeanExpressionContinue" />
+  <bpmn:process id="BeanExpressionProcess" isExecutable="true">
+    <bpmn:startEvent id="BE_Start" />
+    <bpmn:sequenceFlow id="BE_f1" sourceRef="BE_Start" targetRef="BE_Wait" />
+    <!-- where a workflow stands while the application is upgraded -->
+    <bpmn:intermediateCatchEvent id="BE_Wait">
+      <bpmn:messageEventDefinition id="BE_Wait_Def" messageRef="Msg_BeanExpressionContinue" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="BE_f2" sourceRef="BE_Wait" targetRef="BE_Fork" />
+    <!-- three branches with a job of their own, so each place is measured alone -->
+    <bpmn:parallelGateway id="BE_Fork" />
+    <bpmn:sequenceFlow id="BE_f3" sourceRef="BE_Fork" targetRef="BE_Input" />
+    <bpmn:sequenceFlow id="BE_f4" sourceRef="BE_Fork" targetRef="BE_Listener" />
+    <bpmn:sequenceFlow id="BE_f5" sourceRef="BE_Fork" targetRef="BE_JobOfTheCondition" />
+    <!-- a method serves this task by its element id. Such a task answers every name evaluated
+         at its element which nothing else answers -->
+    <bpmn:serviceTask id="BE_Input" camunda:expression="${theNameNobodyUses}">
+    </bpmn:serviceTask>
+    <bpmn:intermediateThrowEvent id="BE_Listener" camunda:asyncBefore="true">
+    </bpmn:intermediateThrowEvent>
+    <!-- the adapter gives a catch event no job of its own. This event has one, so a failing
+         condition is an incident here. Without it the message itself would fail -->
+    <bpmn:intermediateThrowEvent id="BE_JobOfTheCondition" camunda:asyncBefore="true" />
+    <bpmn:sequenceFlow id="BE_f10" sourceRef="BE_JobOfTheCondition" targetRef="BE_Condition" />
+    <bpmn:intermediateCatchEvent id="BE_Condition">
+      <bpmn:conditionalEventDefinition id="BE_Condition_Def">
+        <bpmn:condition xsi:type="bpmn:tFormalExpression">${true}</bpmn:condition>
+      </bpmn:conditionalEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="BE_f6" sourceRef="BE_Input" targetRef="BE_Join" />
+    <bpmn:sequenceFlow id="BE_f7" sourceRef="BE_Listener" targetRef="BE_Join" />
+    <bpmn:sequenceFlow id="BE_f8" sourceRef="BE_Condition" targetRef="BE_Join" />
+    <bpmn:parallelGateway id="BE_Join" />
+    <bpmn:sequenceFlow id="BE_f9" sourceRef="BE_Join" targetRef="BE_End" />
+    <bpmn:endEvent id="BE_End" />
+  </bpmn:process>
+</bpmn:definitions>

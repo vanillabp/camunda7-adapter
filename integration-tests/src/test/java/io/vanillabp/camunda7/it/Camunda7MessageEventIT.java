@@ -231,6 +231,8 @@ public class Camunda7MessageEventIT {
       final String... properties) {
 
     final var arguments = new java.util.ArrayList<>(List.of(properties));
+    // a gateway and an event of these models name a bean
+    arguments.add("--vanillabp.adapters.c7.beans-in-expressions=true");
     arguments.add("--spring.profiles.active="
         + scenario);
     arguments.add("--vanillabp.workflow-modules.c7-it.adapters.c7.resources-location=classpath*:c7-it/"

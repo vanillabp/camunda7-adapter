@@ -13,6 +13,21 @@
       "defaultValue": "P180D"
     },
     {
+      "name": "vanillabp.adapters.camunda7.history-cleanup.window-start",
+      "type": "java.lang.String",
+      "description": "The time of day the engine starts to delete the history whose time to live is over, as HH:mm in quotes, such as \"22:00\". Without a window the engine never deletes history."
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.history-cleanup.window-end",
+      "type": "java.lang.String",
+      "description": "The time of day the engine stops to delete history, as HH:mm in quotes, such as \"05:00\". An end which is not later than the start is on the next day."
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.history-cleanup.degree-of-parallelism",
+      "type": "java.lang.Integer",
+      "description": "How many jobs share the cleanup of the history, 1 to 8. The engine uses 1 where it is not set."
+    },
+    {
       "name": "vanillabp.adapters.camunda7.history-level",
       "type": "java.lang.String",
       "description": "How much history the engine writes: 'none', 'activity', 'audit', 'full', 'auto' or the name of a level an engine plugin adds. The engine stores the level in the database on its first start, and a later start with another level fails. 'auto' takes the level the database stores. The default 'full' is what VanillaBP 1 used.",
@@ -59,6 +74,12 @@
       "name": "vanillabp.adapters.camunda7.allow-listeners",
       "type": "java.lang.Boolean",
       "description": "Whether @WorkflowTask methods serve the execution listeners somebody modelled. Without it a model with such a listener does not start. It is also read per workflow module and per workflow, and the most specific value wins: 'vanillabp.workflow-modules.<module>.workflows.<workflow>.adapters.<id>.allow-listeners'. There is no task level, and a value set there ends the start.",
+      "defaultValue": false
+    },
+    {
+      "name": "vanillabp.adapters.camunda7.beans-in-expressions",
+      "type": "java.lang.Boolean",
+      "description": "Whether an expression in a model reaches the Spring beans of the application, such as '${mailService.send(execution)}'. Without it a model which names a bean does not deploy, because such a model runs on this engine only.",
       "defaultValue": false
     },
     {
