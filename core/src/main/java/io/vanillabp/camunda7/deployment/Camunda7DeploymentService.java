@@ -1762,7 +1762,8 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
             // other one. The core holds the rule for every task and refuses a method next to
             // the line. Nothing here subscribes to the topic
             final var externalTask = new BpmnTaskSpec(
-                task.getId(), topic, false, null, Camunda7MultiInstanceItems.elementsWithoutAnItemAround(task));
+                task.getId(), topic, false, null, Camunda7MultiInstanceItems.elementsWithoutAnItemAround(task))
+                .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(task));
             if (workflowTaskWiring.isImplementedExternally(adapterId, workflowModuleId, bpmnProcessId, externalTask)) {
               specs.add(externalTask);
               return;
@@ -1813,7 +1814,8 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
             specs
                 .add(new BpmnTaskSpec(
                     task.getId(), null, false, null, Camunda7MultiInstanceItems
-                        .elementsWithoutAnItemAround(task)));
+                        .elementsWithoutAnItemAround(task))
+                    .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(task)));
             return;
           }
           final String taskDefinition;
@@ -1845,11 +1847,14 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
           }
           // which rounds this task iterates in without being handed their value. The core
           // checks this against the methods which serve a version the engine still holds. A
-          // method which reads the item of such an element would be given null
+          // method which reads the item of such an element would be given null. And all rounds
+          // it iterates in. The core warns about a method which names an element none of its
+          // tasks runs in
           specs
               .add(new BpmnTaskSpec(
                   task.getId(), taskDefinition, false, null, Camunda7MultiInstanceItems
-                      .elementsWithoutAnItemAround(task)));
+                      .elementsWithoutAnItemAround(task))
+                  .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(task)));
           if (connectables != null) {
             connectables.add(new Camunda7TaskConnectable(
                 workflowModuleId, bpmnProcessId, scopedBpmnProcessId, task.getId(), taskDefinition, type));
@@ -1872,7 +1877,8 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
           specs
               .add(new BpmnTaskSpec(
                   task.getId(), formKey, true, null, Camunda7MultiInstanceItems
-                      .elementsWithoutAnItemAround(task)));
+                      .elementsWithoutAnItemAround(task))
+                  .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(task)));
           if (connectables != null) {
             connectables.add(new Camunda7TaskConnectable(
                 workflowModuleId, bpmnProcessId, scopedBpmnProcessId, task
@@ -2058,10 +2064,13 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
           // holds. A listener method reads it the same way as a task's method does. It is read
           // off the element, not passed along with the listener. The collection above reads
           // the BPMN for the id, and the id is all it needs
+          final var elementOfTheListener = model.getModelElementById(listener.elementId());
           specs
-              .add(BpmnTaskSpec.listener(
-                  listener.elementId(), listener.taskDefinition(), Camunda7MultiInstanceItems
-                      .elementsWithoutAnItemAround(model.getModelElementById(listener.elementId()))));
+              .add(BpmnTaskSpec
+                  .listener(
+                      listener.elementId(), listener.taskDefinition(), Camunda7MultiInstanceItems
+                          .elementsWithoutAnItemAround(elementOfTheListener))
+                  .withMultiInstanceElements(Camunda7MultiInstanceItems.elementsAround(elementOfTheListener)));
           if (context != null) {
             context.recordModelledListener(listener);
           }

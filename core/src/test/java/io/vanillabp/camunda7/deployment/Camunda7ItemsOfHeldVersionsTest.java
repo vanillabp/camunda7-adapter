@@ -125,6 +125,49 @@ public class Camunda7ItemsOfHeldVersionsTest {
 
   }
 
+  @Test
+  @DisplayName("The whole chain is reported as well, with the elements which name their item")
+  public void theWholeChain() {
+
+    assertEquals(
+        List.of("SubProcess_Applications", TASK),
+        theTaskOf(A_SUBPROCESS_NAMING_NO_ITEM, TASK).multiInstanceElements());
+    assertEquals(
+        List.of("SubProcess_Applications"),
+        theTaskOf(A_LISTENER_IN_A_SUBPROCESS_NAMING_NO_ITEM, LISTENER_ELEMENT).multiInstanceElements());
+    // an empty list says that the task runs in no such element. Null would switch the check off
+    assertEquals(
+        List.of(),
+        theTaskOf("""
+            <bpmn:serviceTask id="Activity_check" camunda:expression="${checkCredit}" />
+            <bpmn:userTask id="Activity_elsewhere">
+              <bpmn:multiInstanceLoopCharacteristics camunda:collection="applications" />
+            </bpmn:userTask>
+            """, TASK).multiInstanceElements());
+
+  }
+
+  @Test
+  @DisplayName("Every kind of task reports its chain")
+  public void everyKindOfTaskReportsItsChain() {
+
+    final var tasks = """
+        <bpmn:subProcess id="SubProcess_Applications">
+          <bpmn:multiInstanceLoopCharacteristics camunda:collection="applications" camunda:elementVariable="application" />
+          <bpmn:userTask id="A_user_task" camunda:formKey="review" />
+          <bpmn:serviceTask id="Without_an_implementation" />
+        </bpmn:subProcess>
+        """;
+
+    for (final var elementId : List.of("A_user_task", "Without_an_implementation")) {
+      assertEquals(
+          List.of("SubProcess_Applications"),
+          theTaskOf(tasks, elementId).multiInstanceElements(),
+          elementId);
+    }
+
+  }
+
   /**
    * What the catalog answers about the one task of version 3 of the given model.
    */
@@ -139,6 +182,14 @@ public class Camunda7ItemsOfHeldVersionsTest {
    * What the catalog answers about one element of version 3 of the given model.
    */
   private static List<String> itemsNeverNamedBy(
+      final String multiInstanceShape,
+      final String elementId) {
+
+    return theTaskOf(multiInstanceShape, elementId).multiInstanceElementsWithoutAnItem();
+
+  }
+
+  private static BpmnTaskSpec theTaskOf(
       final String multiInstanceShape,
       final String elementId) {
 
@@ -160,7 +211,6 @@ public class Camunda7ItemsOfHeldVersionsTest {
         .tasksOfVersion(MODULE, PROCESS_ID, "3")
         .stream()
         .filter(task -> elementId.equals(task.activityId()))
-        .map(BpmnTaskSpec::multiInstanceElementsWithoutAnItem)
         .findFirst()
         .orElseThrow(() -> new AssertionError("the task of the held version was not read at all"));
 

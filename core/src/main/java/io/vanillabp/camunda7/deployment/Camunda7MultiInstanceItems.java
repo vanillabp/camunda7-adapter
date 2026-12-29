@@ -2,10 +2,12 @@ package io.vanillabp.camunda7.deployment;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.camunda.bpm.model.bpmn.instance.Activity;
 import org.camunda.bpm.model.bpmn.instance.MultiInstanceLoopCharacteristics;
+import org.camunda.bpm.model.xml.instance.ModelElementInstance;
 
 import io.vanillabp.camunda7.api.Camunda7MultiInstances;
 
@@ -51,14 +53,37 @@ public final class Camunda7MultiInstanceItems {
    * @return The element IDs, outermost first, possibly empty
    */
   public static List<String> elementsWithoutAnItemAround(
-      final org.camunda.bpm.model.xml.instance.ModelElementInstance element) {
+      final ModelElementInstance element) {
+
+    return elementsAround(element, loop -> Camunda7MultiInstances.elementVariableOf(loop) == null);
+
+  }
+
+  /**
+   * The IDs of ALL multi-instance elements ENCLOSING the given BPMN element, outermost first.
+   * The ones which name their item and the ones which do not. The element itself is one of them
+   * when it is multi-instance. A level which a caller adds is not in this model.
+   *
+   * @param element The BPMN element a handler serves, or <code>null</code> where the model
+   *          carries no element under that id
+   * @return The element IDs, outermost first, possibly empty
+   */
+  public static List<String> elementsAround(
+      final ModelElementInstance element) {
+
+    return elementsAround(element, loop -> true);
+
+  }
+
+  private static List<String> elementsAround(
+      final ModelElementInstance element,
+      final Predicate<MultiInstanceLoopCharacteristics> wanted) {
 
     final var innermostFirst = new java.util.LinkedList<String>();
-    org.camunda.bpm.model.xml.instance.ModelElementInstance current = element;
+    var current = element;
     while (current != null) {
       if ((current instanceof Activity activity) && (activity
-          .getLoopCharacteristics() instanceof MultiInstanceLoopCharacteristics loop) && (Camunda7MultiInstances
-              .elementVariableOf(loop) == null)) {
+          .getLoopCharacteristics() instanceof MultiInstanceLoopCharacteristics loop) && wanted.test(loop)) {
         innermostFirst.add(activity.getId());
       }
       current = current.getParentElement();
