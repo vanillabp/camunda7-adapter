@@ -584,7 +584,8 @@ resolved against the application context. So `${failTheJobOnce}`, naming a bean 
 the engine's own `ExecutionListener`, is a normal Camunda 7 model. It is older than VanillaBP and
 none of its business. The same holds for a `camunda:class` and a `camunda:script` listener, which
 have no expression at all. None of those is read, refused or reported. Whatever resolves them keeps
-resolving them, and the key is not about them.
+resolving them, and the key is not about them. Since 2.1 a listener which names a Spring bean needs
+`beans-in-expressions: true`. Without it the model is refused.
 
 Only the task-definition route counts. `@WorkflowTask(id = ...)` names the ELEMENT, and one element
 may carry a task and a listener at once. So the element id cannot say which of the two a method
@@ -1659,7 +1660,8 @@ the aggregate shares an attribute of that name with the engine. The core answers
 this adapter's sync mode. Quarkus puts no beans into the engine's expressions, so there only the attribute counts.
 The message names the task definition, the BPMN process, the element, the workflow module, and the bean with its class
 or the attribute. It also names the ways out: rename the task definition, rename the bean or the attribute, or do not
-share the attribute.
+share the attribute. Since 2.1 a bean counts here only with `beans-in-expressions: true`. Without the key the engine
+does not ask the beans, and the method runs.
 
 **What the start cannot see.** A process variable which the model or the application creates while a workflow runs.
 It is not checked at runtime either. The documentation names the case instead. A model the engine already holds from
