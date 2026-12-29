@@ -355,6 +355,20 @@ public final class Camunda7CallActivities {
    * embedded engine may hold the definitions of another application. And a definition of a
    * release this one no longer carries stays in the engine as well.
    */
+  private static java.util.Optional<Camunda7TaskRegistry.WorkflowProcess> workflowProcessOf(
+      final DelegateExecution execution,
+      final Camunda7TaskRegistry taskRegistry) {
+
+    final var definition = execution
+        .getProcessEngineServices()
+        .getRepositoryService()
+        .getProcessDefinition(execution.getProcessDefinitionId());
+    return definition == null
+        ? java.util.Optional.empty()
+        : taskRegistry.resolve(execution.getTenantId(), definition.getKey());
+
+  }
+
   /**
    * The workflow whose call activity started an instance, as the core wants to know it.
    * <p>
@@ -388,20 +402,6 @@ public final class Camunda7CallActivities {
                 : null))
         // a process of somebody else, which this application knows nothing about
         .orElseGet(() -> new CallingWorkflow(definition.getKey(), null));
-
-  }
-
-  private static java.util.Optional<Camunda7TaskRegistry.WorkflowProcess> workflowProcessOf(
-      final DelegateExecution execution,
-      final Camunda7TaskRegistry taskRegistry) {
-
-    final var definition = execution
-        .getProcessEngineServices()
-        .getRepositoryService()
-        .getProcessDefinition(execution.getProcessDefinitionId());
-    return definition == null
-        ? java.util.Optional.empty()
-        : taskRegistry.resolve(execution.getTenantId(), definition.getKey());
 
   }
 

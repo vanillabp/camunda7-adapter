@@ -21,9 +21,46 @@ import io.vanillabp.integration.adapter.spi.AdapterConfigurationKeys;
  */
 public final class Camunda7ConfigurationKeys {
 
-  private static final String[] AT_THE_ADAPTER = {
-      "database-schema-update", "history-time-to-live", "history-cleanup.window-start", "history-cleanup.window-end", "history-cleanup.degree-of-parallelism", "history-level", "id-generator", "data-source-name", "table-prefix", "serialization-format", "engine-plugins.*.plugin-class", "engine-plugins.*.properties.**", "tenant-id", "accept-unscoped-identifiers", "allow-listeners", "beans-in-expressions", "sleep-until-something-is-due", "db-metrics-reporting", "dmn-feel-legacy-behavior", "allow-plugins-to-change-adapter-settings", "job-executor.core-pool-size", "job-executor.max-pool-size", "job-executor.queue-capacity", "job-executor.max-jobs-per-acquisition", "job-executor.lock-time", "job-executor.wait-time", "job-executor.max-wait", "job-executor.wait-increase-factor", "job-executor.backoff-time", "job-executor.max-backoff", "job-executor.backoff-decrease-threshold", "job-executor.acquire-by-priority", "job-executor.prefer-timer-jobs", "job-executor.priority-range-min", "job-executor.priority-range-max"
-  };
+  /** One key per line. */
+  private static final String[] AT_THE_ADAPTER = """
+      database-schema-update
+      history-time-to-live
+      history-cleanup.window-start
+      history-cleanup.window-end
+      history-cleanup.degree-of-parallelism
+      history-level
+      id-generator
+      data-source-name
+      table-prefix
+      serialization-format
+      engine-plugins.*.plugin-class
+      engine-plugins.*.properties.**
+      tenant-id
+      accept-unscoped-identifiers
+      allow-listeners
+      beans-in-expressions
+      sleep-until-something-is-due
+      db-metrics-reporting
+      dmn-feel-legacy-behavior
+      allow-plugins-to-change-adapter-settings
+      job-executor.core-pool-size
+      job-executor.max-pool-size
+      job-executor.queue-capacity
+      job-executor.max-jobs-per-acquisition
+      job-executor.lock-time
+      job-executor.wait-time
+      job-executor.max-wait
+      job-executor.wait-increase-factor
+      job-executor.backoff-time
+      job-executor.max-backoff
+      job-executor.backoff-decrease-threshold
+      job-executor.acquire-by-priority
+      job-executor.prefer-timer-jobs
+      job-executor.priority-range-min
+      job-executor.priority-range-max
+      """
+      .lines()
+      .toArray(String[]::new);
 
   /**
    * At a task both end the start, with a message of this adapter which says where they work. So

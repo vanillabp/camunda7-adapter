@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import org.camunda.bpm.engine.ProcessEngine;
 import org.camunda.bpm.engine.ProcessEngineException;
@@ -24,12 +27,18 @@ import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskInvoker;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
- * What the resolver of this adapter says about a bean which the engine does not resolve, while a
- * decision is evaluated. Nothing knows an execution there. A workflow which reaches such a bean is
- * in {@code Camunda7BeansInExpressionsIT}.
+ * What the resolver of this adapter says about a bean which the engine does not resolve. While a
+ * decision is evaluated, nothing knows an execution. And an attribute of the workflow aggregate may
+ * have the name of the bean. A workflow which reaches a bean is in
+ * {@code Camunda7BeansInExpressionsIT}.
  */
 @ExtendWith(SuppressOutputExtension.class)
 public class Camunda7BeanOutOfReachTest {
+
+  private final WorkflowTaskInvoker invoker = mock(WorkflowTaskInvoker.class);
+
+  /** The attributes the workflow aggregate shares. */
+  private final Set<String> sharedAttributes = new HashSet<>();
 
   private ProcessEngine engine;
 
@@ -38,6 +47,12 @@ public class Camunda7BeanOutOfReachTest {
 
     final var taskRegistry = new Camunda7TaskRegistry();
     taskRegistry.setAdapterId("c7");
+    taskRegistry.registerProcess("module", "Process", "Process");
+    taskRegistry
+        .setSharedAttributes((
+            workflowModuleId,
+            bpmnProcessId,
+            attribute) -> sharedAttributes.contains(attribute));
     final var configuration = new StandaloneInMemProcessEngineConfiguration();
     configuration.setJdbcUrl("jdbc:h2:mem:bean-out-of-reach-%s;DB_CLOSE_DELAY=-1".formatted(System.nanoTime()));
     configuration.setJobExecutorActivate(false);
@@ -50,7 +65,7 @@ public class Camunda7BeanOutOfReachTest {
         final var resolvers = (CompositeELResolver) super.createElResolver();
         resolvers
             .add(new Camunda7TaskELResolver(
-                taskRegistry, mock(WorkflowTaskInvoker.class), "office"::equals));
+                taskRegistry, invoker, "office"::equals));
         return resolvers;
 
       }
@@ -99,6 +114,63 @@ public class Camunda7BeanOutOfReachTest {
     return result == null
         ? null
         : result.getSingleEntry();
+
+  }
+
+  /**
+   * Runs a workflow without any variable, as one of version 1 arrives. The aggregate has an
+   * attribute with the name of the bean.
+   *
+   * @return What its one expression yielded
+   */
+  // the two stubbed methods serve the migration fallback only, and go away with it
+  @SuppressWarnings("removal")
+  private Object whatAWorkflowOfVersionOneReads() {
+
+    when(invoker.workflowAggregateHasProperty("module", "Process", "office")).thenReturn(true);
+    when(invoker.resolveWorkflowAggregateProperty("module", "Process", "4711", "office")).thenReturn("the attribute");
+    engine
+        .getRepositoryService()
+        .createDeployment()
+        .addString("process.bpmn",
+            """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="defs" targetNamespace="http://bpmn.io/schema/bpmn">
+                  <bpmn:process id="Process" isExecutable="true">
+                    <bpmn:startEvent id="Start" />
+                    <bpmn:sequenceFlow id="f1" sourceRef="Start" targetRef="Read" />
+                    <bpmn:userTask id="Read" camunda:assignee="${office}" />
+                  </bpmn:process>
+                </bpmn:definitions>
+                """)
+        .deploy();
+    engine.getRuntimeService().startProcessInstanceByKey("Process", "4711");
+    return engine
+        .getTaskService()
+        .createTaskQuery()
+        .singleResult()
+        .getAssignee();
+
+  }
+
+  @Test
+  @DisplayName("A workflow of version 1 reads a shared attribute, although a bean has its name")
+  public void aSharedAttributeWinsAgainstTheBean() {
+
+    sharedAttributes.add("office");
+
+    assertEquals("the attribute", whatAWorkflowOfVersionOneReads());
+
+  }
+
+  @Test
+  @DisplayName("An attribute which is not shared does not stand in for the bean")
+  public void anUnsharedAttributeDoesNotStandInForTheBean() {
+
+    final var failure = assertThrows(ProcessEngineException.class, this::whatAWorkflowOfVersionOneReads);
+
+    assertTrue(everyMessageOf(failure).contains("'office' is the name of a Spring bean"),
+        () -> everyMessageOf(failure));
 
   }
 

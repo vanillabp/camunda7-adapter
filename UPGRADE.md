@@ -38,7 +38,7 @@ and for the [Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/bl
      ([details](#a-task-of-a-suspended-workflow-raises-an-exception-of-the-spi)).
    - From 2.1 on, an expression in a model does not reach your Spring beans unless you set a key. The
      start finds such a model. For workflows which still run on an older one it only warns
-     ([details](#from-21-on-an-expression-does-not-reach-your-spring-beans))
+     ([details](#from-21-on-an-expression-does-not-reach-your-spring-beans)).
    - The wakeup job executor needs an index on `ACT_RU_JOB` before you switch it on
      ([details](#the-wakeup-job-executor-has-a-new-key-and-is-no-longer-experimental)).
    - Your nodes no longer run jobs of a deployment outside your workflow modules
@@ -684,12 +684,12 @@ Two things got easier. A `camunda:class` or `camunda:script` listener on an end 
 intermediate throw event no longer ends the boot. The engine runs it itself, there is no expression
 which names a task definition, and this version ignores it completely.
 
-And a listener whose expression names something other than a `@WorkflowTask` method stays exactly
-as it is. With Spring, a delegate expression can be resolved against your application context.
-So `${auditTheOrder}`, naming one of your own beans which implements Camunda's
-`ExecutionListener`, is an ordinary Camunda 7 model. From 2.1 on it needs another key, see
-[Spring beans in expressions](#from-21-on-an-expression-does-not-reach-your-spring-beans). The key above is only about a listener whose expression names a method
-you wrote. That is exactly the version 1 case.
+And a listener whose expression names something other than a `@WorkflowTask` method stays exactly as
+it is. With Spring, a delegate expression can be resolved against your application context. So
+`${auditTheOrder}`, naming one of your own beans which implements Camunda's `ExecutionListener`, is
+an ordinary Camunda 7 model. From 2.1 on it needs another key, see [Spring beans in
+expressions](#from-21-on-an-expression-does-not-reach-your-spring-beans). The key above is only
+about a listener whose expression names a method you wrote. That is exactly the version 1 case.
 
 The [README section](https://github.com/vanillabp/camunda7-adapter/blob/main/README.md#listeners-somebody-modelled)
 and the [configuration page](https://github.com/vanillabp/camunda7-adapter/wiki/Configuration#listeners-somebody-modelled)
@@ -813,15 +813,16 @@ The other way is to move what the bean does into a `@WorkflowTask` method.
 
 **Think of the workflows which are running.** They stay on the model they were started with. If you
 take the bean out of the model and leave the key out, the workflows on the older version still ask
-for the bean. They fail there, and the error names the key. If a job of the engine brings the workflow
-there, the job ends in an incident. If a message or a completed task does, the workflow stays where it
-is, and the outbox repeats the call until its attempts are used up. The start warns about each such
-version and says how many workflows run on it. So set the key until those workflows have ended. If a
-job failed already, set the key, start again and give the job new retries.
+for the bean. They fail there, and the error names the key. If a job of the engine brings the
+workflow there, the job ends in an incident. If a message or a completed task does, the workflow
+stays where it is, and the outbox repeats the call until its attempts are used up. The start warns
+about each such version and says how many workflows run on it. So set the key until those workflows
+have ended. If a job failed already, set the key, start again and give the job new retries.
 
-A variable or an attribute may have the name of a bean by chance. A shared attribute is no problem.
-For a variable which your code sets by hand, the start ends although the model works. Rename one of
-the two, or set the key.
+A variable or an attribute may have the name of a bean by chance. A shared attribute is no problem,
+and neither is a variable which a model of the same workflow module writes. The start does not know a
+variable which your code or a script sets by hand, or one which a call activity in another workflow
+module hands over. Then it ends although the model works. Rename one of the two, or set the key.
 
 A script in a model still reaches the beans.
 

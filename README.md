@@ -1093,27 +1093,29 @@ not serve external tasks (`camunda:topic`), see [External tasks](#external-tasks
 An expression does not reach the beans of the application, unless the key `beans-in-expressions`
 says so. On Quarkus it never does, and the key does not exist there. `Camunda7BeansInExpressions`
 reads every place where the engine evaluates an expression. A model which names a bean ends the
-start, and the message names the element, the bean and the key. A version the engine already holds
-gets a WARN while workflows run on it. A workflow which reaches a bean anyway fails there, and the
-message names the key as well. `Camunda7TaskELResolver` takes care of that. It does not leave the
-name unresolved, because a task wired by its element id would then answer it with its method. The
-key is about expressions. A script in a model still reaches the beans.
+start, and the message names the element, the bean and the key. It runs when all files of the
+workflow module were read, because a variable may come from the call activity in another file. A
+version the engine already holds gets a WARN while workflows run on it. A workflow which reaches a
+bean anyway fails there, and the message names the key as well. `Camunda7TaskELResolver` takes care
+of that. It does not leave the name unresolved, because a task wired by its element id would then
+answer it with its method. The key is about expressions. A script in a model still reaches the
+beans.
 
 The engine asks for a top-level name in this order: its process variables first, with
 `beans-in-expressions` the beans of the application context next, and VanillaBP's EL resolver last.
-Version 1 used the same order and always asked the beans. So a bean or a process variable named like a task definition takes the expression
-away from the `@WorkflowTask` method, and the method never runs. Putting VanillaBP first is no
-way out. A task wired by its element id answers every name evaluated at its element, so an input
-mapping `${amount}` there would run the handler instead of reading the variable.
+Version 1 used the same order and always asked the beans. So a bean or a process variable named
+like a task definition takes the expression away from the `@WorkflowTask` method, and the method
+never runs. Putting VanillaBP first is no way out. A task wired by its element id answers every name
+evaluated at its element, so an input mapping `${amount}` there would run the handler instead of
+reading the variable.
 
 The start ends instead (`Camunda7NamesHidingATask`, see decision 46 in `DECISIONS.md`). It checks the
 task definitions of every task and listener which the engine reaches through an expression, user
-tasks excluded. A task definition fails the start if a Spring bean has its name and expressions reach
-beans, or if the
-workflow aggregate shares an attribute of its name with the engine. Which attributes are shared
-is the core's answer under the sync mode of this adapter. Quarkus has no beans in the engine's
-expressions, so there only the attribute counts. A process variable which the model or the
-application creates while a workflow runs cannot be seen at the start, and nothing checks it.
+tasks excluded. A task definition fails the start if a Spring bean has its name and expressions
+reach beans, or if the workflow aggregate shares an attribute of its name with the engine. Which
+attributes are shared is the core's answer under the sync mode of this adapter. Quarkus has no beans
+in the engine's expressions, so there only the attribute counts. A process variable which the model
+or the application creates while a workflow runs cannot be seen at the start, and nothing checks it.
 
 ### Listeners somebody modelled
 
@@ -2221,8 +2223,8 @@ no eventual-consistency lag and no application-version boundary.
   `error` carries the message of an OPEN incident of that activity.
 - **History level matters:** with history level `none` no element history exists. Then the
   adapter reports the definition and a `null` element history, and it does not fail. Ended
-  workflows stay viewable until the cleanup of the history (`history-cleanup`) removes them. After that the
-  core raises the guiding `WorkflowNotFoundException`.
+  workflows stay viewable until the cleanup of the history (`history-cleanup`) removes them.
+  After that the core raises the guiding `WorkflowNotFoundException`.
 - Because history is queried, this adapter also reports ENDED workflows as `COMPLETED` to
   VanillaBP's BPMS election (not as "unknown"). This makes viewing ended workflows work. It also
   keeps a re-dispatched start from starting a second instance of a workflow which already ran to

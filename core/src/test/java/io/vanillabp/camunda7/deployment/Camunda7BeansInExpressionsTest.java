@@ -1,10 +1,11 @@
 package io.vanillabp.camunda7.deployment;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -93,6 +94,7 @@ public class Camunda7BeansInExpressionsTest {
         .in(
             model,
             PROCESS,
+            List.of(),
             Camunda7BeansInExpressionsTest::theBeanNamed,
             (
                 taskDefinition,
@@ -309,7 +311,9 @@ public class Camunda7BeansInExpressionsTest {
     final var model = model("<bpmn:serviceTask id=\"E\" camunda:expression=\"${office.call()}\" />");
     final var context = service.prepareBpmn(MODULE, null, "file.bpmn", PROCESS, model);
 
-    assertDoesNotThrow(() -> service.wireBpmn(MODULE, "file.bpmn", PROCESS, model, context));
+    service.wireBpmn(MODULE, "file.bpmn", PROCESS, model, context);
+    // there is no engine behind this service, so the deployment ends after the checks
+    assertThrows(NullPointerException.class, () -> service.deployResources(MODULE, context));
 
     final var logged = output.getAllOfThisTest();
     assertTrue(logged.contains("BPMN process 'LoanApproval' (workflow module 'loan-approval') is claimed by no"),
@@ -341,9 +345,131 @@ public class Camunda7BeansInExpressionsTest {
     final var refused = assertThrows(IllegalStateException.class, () -> service.deployResources(MODULE, context));
 
     final var message = refused.getMessage();
-    assertTrue(message.startsWith("DMN file 'rating.dmn' of workflow module 'loan-approval' names Spring beans"),
-        message);
+    assertTrue(message.startsWith("Workflow module 'loan-approval' has expressions which name Spring beans"), message);
+    assertTrue(message.contains("DMN file 'rating.dmn':"), message);
     assertTrue(message.contains("element 'literal'"), message);
+
+  }
+
+  private static final String CALLED = "<bpmn:userTask id=\"Called_task\" camunda:assignee=\"${office.clerk}\" />";
+
+  /**
+   * Runs the files of a workflow module through the deployment, in the given order. Each holds one
+   * process, named like the file.
+   *
+   * @return The refusal, empty where all checks passed. There is no engine behind the service, so
+   *         the deployment then ends at the engine
+   */
+  private static String theRefusalOf(
+      final WorkflowTaskWiring core,
+      final List<Map.Entry<String, String>> files) {
+
+    final var service = serviceFor(core);
+    Camunda7ProcessingContext context = null;
+    for (final var file : files) {
+      final var bpmnProcessId = file.getKey();
+      final var filename = "%s.bpmn".formatted(bpmnProcessId);
+      final var model = modelOf(xml(bpmnProcessId, "", file.getValue(), "<bpmn:signal id=\"S\" name=\"s\" />"));
+      context = service.prepareBpmn(MODULE, context, filename, bpmnProcessId, model);
+      service.wireBpmn(MODULE, filename, bpmnProcessId, model, context);
+    }
+    final var everyFile = context;
+    final var failure = assertThrows(RuntimeException.class, () -> service.deployResources(MODULE, everyFile));
+    return failure instanceof IllegalStateException
+        ? failure.getMessage()
+        : "";
+
+  }
+
+  /**
+   * Two files in both orders. The files arrive one after the other, and the order must not decide.
+   */
+  private static void inBothOrders(
+      final WorkflowTaskWiring core,
+      final String firstProcess,
+      final java.util.function.Consumer<String> check) {
+
+    final var first = Map.entry("First", firstProcess);
+    final var second = Map.entry("Second", CALLED);
+    check.accept(theRefusalOf(core, List.of(first, second)));
+    check.accept(theRefusalOf(core, List.of(second, first)));
+
+  }
+
+  @Test
+  @DisplayName("A variable which the caller hands over is no bean, although the caller stands in another file")
+  public void aVariableOfTheCallerInAnotherFile() {
+
+    inBothOrders(
+        TestCollaborators.aCoreClaimingEveryProcess(),
+        """
+            <bpmn:callActivity id="Call" calledElement="Second">
+              <bpmn:extensionElements><camunda:in source="a" target="office" /></bpmn:extensionElements>
+            </bpmn:callActivity>
+            """,
+        refusal -> assertEquals("", refusal));
+
+  }
+
+  @Test
+  @DisplayName("The payload of a signal thrown in another file is no bean")
+  public void thePayloadOfASignalInAnotherFile() {
+
+    inBothOrders(
+        TestCollaborators.aCoreClaimingEveryProcess(),
+        """
+            <bpmn:intermediateThrowEvent id="Throw">
+              <bpmn:signalEventDefinition id="D" signalRef="S">
+                <bpmn:extensionElements><camunda:in source="a" target="office" /></bpmn:extensionElements>
+              </bpmn:signalEventDefinition>
+            </bpmn:intermediateThrowEvent>
+            """,
+        refusal -> assertEquals("", refusal));
+
+  }
+
+  @Test
+  @DisplayName("Where a caller hands over all variables, the attributes its aggregate shares are no beans")
+  public void everyVariableOfTheCaller() {
+
+    final var core = TestCollaborators.aCoreClaimingEveryProcess();
+    // only the aggregate of the caller has the attribute
+    when(core.declaredTypesOfWorkflowAggregatePaths(eq(MODULE), eq("First"), any(), any()))
+        .thenAnswer(question -> question
+            .<Collection<String>>getArgument(2)
+            .contains("office")
+                ? Map.of("office", String.class)
+                : Map.of());
+
+    inBothOrders(
+        core,
+        """
+            <bpmn:callActivity id="Call" calledElement="Second">
+              <bpmn:extensionElements><camunda:in variables="all" /></bpmn:extensionElements>
+            </bpmn:callActivity>
+            """,
+        refusal -> assertEquals("", refusal));
+    // without the mapping the attribute stays with the caller
+    inBothOrders(
+        core,
+        "<bpmn:callActivity id=\"Call\" calledElement=\"Second\" />",
+        refusal -> assertTrue(refusal.contains("element 'Called_task'"), refusal));
+
+  }
+
+  @Test
+  @DisplayName("One message names the beans of every file")
+  public void everyFileIsNamedAtOnce() {
+
+    inBothOrders(
+        TestCollaborators.aCoreClaimingEveryProcess(),
+        "<bpmn:userTask id=\"Another_task\" camunda:assignee=\"${office.boss}\" />",
+        refusal -> {
+          assertTrue(refusal.contains("BPMN process 'First' (file 'First.bpmn'):\n  - element 'Another_task'"),
+              refusal);
+          assertTrue(refusal.contains("BPMN process 'Second' (file 'Second.bpmn'):\n  - element 'Called_task'"),
+              refusal);
+        });
 
   }
 
@@ -398,6 +524,25 @@ public class Camunda7BeansInExpressionsTest {
             + ", and 2 workflows still run on it"),
         logged);
     assertTrue(logged.contains("element 'E'"), logged);
+
+  }
+
+  @Test
+  @DisplayName("A variable which a model of this boot hands over is no bean for a held version either")
+  public void aHeldVersionGetsAVariableOfThisBoot(
+      final CapturedOutput output) {
+
+    final var context = new Camunda7ProcessingContext(MODULE);
+    context.addResource("caller.bpmn", model("""
+        <bpmn:callActivity id="Call" calledElement="loan_approval">
+          <bpmn:extensionElements><camunda:in source="a" target="office" /></bpmn:extensionElements>
+        </bpmn:callActivity>
+        """));
+
+    adapterHolding("<bpmn:userTask id=\"E\" camunda:assignee=\"${office.clerk}\" />", 2L)
+        .startWorkflowProcessing(MODULE, context);
+
+    assertFalse(output.getAllOfThisTest().contains(THE_WARNING));
 
   }
 

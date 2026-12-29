@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
@@ -41,7 +42,8 @@ import io.vanillabp.camunda7.wiring.Camunda7ExtensionElements;
  *   <li>a variable the model itself writes, such as an element variable or an output mapping</li>
  *   <li>a name the engine gives a meaning, such as <code>execution</code></li>
  * </ul>
- * A variable which the application sets by hand is not known here. If it has the name of a bean,
+ * Some variables are not known here: one which the application or a script sets by hand, and one
+ * which a caller in another workflow module hands over. If such a variable has the name of a bean,
  * the model is refused although it works. The message says what to do then.
  * <p>
  * JUEL itself reads the expressions, so a string literal, a function or the name of a method is
@@ -171,6 +173,8 @@ final class Camunda7BeansInExpressions {
    *
    * @param model The model
    * @param scopedBpmnProcessId The BPMN process ID as the engine knows it
+   * @param models Every model known, in any order. A process of any of them may hand a variable to
+   *          this one, with a call activity or with a signal
    * @param classOfTheBeanNamed The class of the bean of a name, empty where there is none
    * @param aMethodServes Whether a <code>&#64;WorkflowTask</code> method serves the task
    *          definition (first argument) or the element ID (second one, <code>null</code> for a
@@ -182,6 +186,7 @@ final class Camunda7BeansInExpressions {
   static List<NamedBean> in(
       final BpmnModelInstance model,
       final String scopedBpmnProcessId,
+      final Collection<BpmnModelInstance> models,
       final Function<String, Optional<Class<?>>> classOfTheBeanNamed,
       final BiPredicate<String, String> aMethodServes,
       final Function<Collection<String>, Collection<String>> sharedAttributesAmong) {
@@ -192,9 +197,41 @@ final class Camunda7BeansInExpressions {
     final var evaluated = new ArrayList<Evaluated>();
     collectWhatIsEvaluated(model, process.getDomElement(), scopedBpmnProcessId, evaluated);
     final var answered = new LinkedHashSet<>(NAMES_OF_THE_ENGINE);
-    // the whole file, because a process of the same file may hand a variable over to this one
-    collectVariables(model.getDocument().getRootElement(), answered);
+    // the whole files, because any process may hand a variable over to this one
+    Stream
+        .concat(Stream.of(model), models.stream())
+        .forEach(file -> collectVariables(file.getDocument().getRootElement(), answered));
     return beansAmong(evaluated, answered, classOfTheBeanNamed, aMethodServes, sharedAttributesAmong);
+
+  }
+
+  /**
+   * Whether a call activity or a signal of one of the models hands ALL variables over
+   * (<code>camunda:in variables="all"</code>, or <code>camunda:out</code>). Then a variable of one
+   * process arrives in another one without its name standing anywhere.
+   *
+   * @param models The models
+   * @return Whether one of them does
+   */
+  static boolean everyVariableIsHandedOverIn(
+      final Collection<BpmnModelInstance> models) {
+
+    return models
+        .stream()
+        .anyMatch(model -> handsEveryVariableOver(model.getDocument().getRootElement()));
+
+  }
+
+  private static boolean handsEveryVariableOver(
+      final DomElement element) {
+
+    final var isAMapping = Camunda7ExtensionElements.NAMESPACES.contains(element.getNamespaceURI()) && Set
+        .of("in", "out")
+        .contains(element.getLocalName());
+    return (isAMapping && (element.getAttribute("variables") != null)) || element
+        .getChildElements()
+        .stream()
+        .anyMatch(Camunda7BeansInExpressions::handsEveryVariableOver);
 
   }
 
@@ -581,20 +618,21 @@ final class Camunda7BeansInExpressions {
   }
 
   /**
-   * Why a model of this boot does not deploy.
+   * Why the models of a workflow module do not deploy.
    *
-   * @param beans What {@link #in} found, not empty
-   * @param whatNamesThem The model, at the beginning of a sentence
+   * @param beansByPlace What {@link #in} and {@link #inDecisions} found, by the process or file it
+   *          was found in. Not empty, and with no empty list in it
+   * @param workflowModuleId The workflow module ID
    * @param adapterId The adapter ID
    * @return The message
    */
   static String refusal(
-      final List<NamedBean> beans,
-      final String whatNamesThem,
+      final Map<String, List<NamedBean>> beansByPlace,
+      final String workflowModuleId,
       final String adapterId) {
 
     return """
-        %s names Spring beans in its expressions:
+        Workflow module '%s' has expressions which name Spring beans:
         %s
         The adapter keeps the beans of the application out of the expressions of a model, because \
         such a model runs on this engine only. There are two ways out. Move what the bean does into \
@@ -602,7 +640,14 @@ final class Camunda7BeansInExpressions {
         before version 2.1. If the name means a process variable or an attribute of the workflow \
         aggregate, it only happens to be the name of a bean as well: share the attribute with the \
         engine, or rename one of the two."""
-        .formatted(whatNamesThem, listOf(beans), keyOf(adapterId));
+        .formatted(
+            workflowModuleId,
+            beansByPlace
+                .entrySet()
+                .stream()
+                .map(place -> "%s:\n%s".formatted(place.getKey(), listOf(place.getValue())))
+                .collect(Collectors.joining("\n")),
+            keyOf(adapterId));
 
   }
 

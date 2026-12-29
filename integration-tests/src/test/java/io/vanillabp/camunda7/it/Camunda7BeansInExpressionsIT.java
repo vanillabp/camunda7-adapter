@@ -62,7 +62,8 @@ public class Camunda7BeansInExpressionsIT {
     }
     final var message = cause.getMessage();
     assertTrue(
-        message.contains("BPMN process 'BeanExpressionProcess' of workflow module 'c7-it' (file "),
+        message.contains("Workflow module 'c7-it' has expressions which name Spring beans:\nBPMN process "
+            + "'BeanExpressionProcess' (file "),
         message);
     assertTrue(
         message.contains(

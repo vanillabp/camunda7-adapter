@@ -23,9 +23,13 @@ A default never leaves the path VanillaBP offers. Whoever leaves it says so with
   where the engine evaluates one. A decision is read as well, where the file says that an expression
   is JUEL.
 - **What something else answers is no bean.** That is the task definition of a task or listener which
-  a method serves, a shared attribute of the workflow aggregate, a variable the model writes, and the
-  engine's own names such as `execution`. A variable which only the application's code sets is not
-  known at the start. If it has the name of a bean, the start ends although the model works.
+  a method serves, a shared attribute of the workflow aggregate, a variable which any model of the
+  workflow module writes, and the engine's own names such as `execution`. A called process often gets
+  its variables from another file, and a signal carries them there as well. So the check waits until
+  every file of the module was read, and one message names all findings. Where a mapping hands over
+  all variables, the shared attributes of every process of the module count. Not known at the start are
+  a variable which the application's code or a script sets, and one which a caller in another workflow
+  module hands over. If it has the name of a bean, the start ends although the model works.
 - **A version the engine already holds gets a WARN** while workflows run on it, as a standard loop
   does (decision 41). Nobody can change that model any more, and ending the start would stop every
   other workflow as well.
@@ -33,11 +37,12 @@ A default never leaves the path VanillaBP offers. Whoever leaves it says so with
   43). But this adapter keeps the beans away from it, so it says so.
 - **A workflow which reaches the name of a bean fails there**, with a message which names the key. A
   job of the engine ends in an incident. A message or a completed task is repeated by the outbox, and
-  the workflow stays where it is. The
-  resolver of the adapter throws. It does not leave the name unresolved, for two reasons. A task wired
-  by its element id answers every name evaluated at its element, so an input mapping which names a
-  bean would run the method. And the engine takes an unknown name in a conditional event for a
-  condition which is not met, so the workflow would wait without a word.
+  the workflow stays where it is. The resolver of the adapter throws. It does not leave the name
+  unresolved, for two reasons. A task wired by its element id answers every name evaluated at its
+  element, so an input mapping which names a bean would run the method. And the engine takes an
+  unknown name in a conditional event for a condition which is not met, so the workflow would wait
+  without a word. A shared attribute is the exception: a workflow of version 1 has no variable for it,
+  and the migration fallback reads it.
 
 #### What it does not cover
 

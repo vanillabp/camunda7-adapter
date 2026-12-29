@@ -208,7 +208,11 @@ public class Camunda7TaskELResolver extends ELResolver {
         .filter(
             candidate -> tasksOfTheOwnVersion.isTaskDefinitionName(propertyName) || !workflowTaskInvoker
                 .workflowAggregateHasProperty(workflowModuleId, bpmnProcessId, propertyName));
-    if (connectable.filter(task -> isNamedAndServed(task, propertyName)).isEmpty()) {
+    // a shared attribute is meant, and not the bean of the same name. A workflow of version 1 has
+    // no variable for it, and the migration fallback below reads its value
+    final var isASharedAttribute = isABeanOutOfReach.test(propertyName) && taskRegistry
+        .isASharedAttribute(workflowModuleId, bpmnProcessId, propertyName);
+    if (!isASharedAttribute && connectable.filter(task -> isNamedAndServed(task, propertyName)).isEmpty()) {
       refuseABeanOutOfReach(propertyName);
     }
     if (connectable.isPresent()) {
