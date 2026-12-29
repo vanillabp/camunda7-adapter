@@ -57,6 +57,9 @@ package io.vanillabp.camunda7.engine;
  *       serve the execution listeners somebody MODELLED. It is resolvable per workflow
  *       module and workflow. Default <code>false</code>, see
  *       {@link io.vanillabp.camunda7.wiring.Camunda7AllowListenersResolver}.</li>
+ *   <li><code>beans-in-expressions</code> - OPTIONAL, on Spring Boot only. Whether an
+ *       expression in a model reaches the Spring beans of the application. Default
+ *       <code>false</code>: a model which names a bean does not deploy.</li>
  *   <li><code>db-metrics-reporting</code> - OPTIONAL. Whether the engine's metrics
  *       reporter writes its counters to the database every 900 seconds. Unset means
  *       the opposite of the sleep. So an engine which may sleep is not woken by its own
@@ -166,6 +169,17 @@ public class Camunda7EngineProperties {
    * decides whether a listener becomes a task at all. A value set at task level ends the start.
    */
   private boolean allowListeners = false;
+
+  /**
+   * Whether an expression in a model reaches the Spring beans of the application, such as
+   * <code>${mailService.send(execution)}</code>. Default <code>false</code>: a model which names
+   * a bean does not deploy, and the message names the element, the bean and this key. VanillaBP
+   * itself needs no bean in an expression, and a model which names one runs on this engine only.
+   * <p>
+   * There is only this adapter level. One expression manager serves the whole engine. Quarkus has
+   * no such key, because its beans were never reachable from an expression.
+   */
+  private boolean beansInExpressions = false;
 
   /**
    * Whether this adapter id's job executor waits until the next job is due, instead of
@@ -433,6 +447,25 @@ public class Camunda7EngineProperties {
   public void setAllowListeners(
       final boolean allowListeners) {
     this.allowListeners = allowListeners;
+  }
+
+  /**
+   * Whether an expression in a model reaches the Spring beans of the application.
+   *
+   * @return Whether the engine resolves beans
+   */
+  public boolean isBeansInExpressions() {
+    return beansInExpressions;
+  }
+
+  /**
+   * Whether an expression in a model reaches the Spring beans of the application.
+   *
+   * @param beansInExpressions Whether the engine resolves beans
+   */
+  public void setBeansInExpressions(
+      final boolean beansInExpressions) {
+    this.beansInExpressions = beansInExpressions;
   }
 
   /**

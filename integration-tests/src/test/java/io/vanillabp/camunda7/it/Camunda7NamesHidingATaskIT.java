@@ -15,11 +15,13 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
  * A Spring bean or a shared attribute of the workflow aggregate named like a task
- * definition. The engine asks both before it asks VanillaBP, so either one would take the
+ * definition. The engine asks the attribute before it asks VanillaBP, and the bean as well
+ * where the application lets its expressions reach beans. So either one would take the
  * expression away from the <code>&#64;WorkflowTask</code> method. The start ends instead,
- * and the message says what collides with what.
+ * and the message says what collides with what. Where the expressions do not reach beans, the
+ * bean is no obstacle, and the method runs.
  * <p>
- * The third test is the model which must keep working: an attribute of that name which is
+ * The last test is the model which must keep working: an attribute of that name which is
  * not shared, and a bean and a shared attribute named like the element id of a task wired
  * by that id. Its workflow runs both methods.
  */
@@ -28,7 +30,7 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 public class Camunda7NamesHidingATaskIT {
 
   @Test
-  @DisplayName("A Spring bean named like a task definition ends the start")
+  @DisplayName("A Spring bean named like a task definition ends the start where expressions reach beans")
   public void aBeanNamedLikeATaskDefinitionEndsTheStart() {
 
     final var failure = assertThrows(
@@ -36,6 +38,7 @@ public class Camunda7NamesHidingATaskIT {
         () -> new SpringApplicationBuilder(TestApplication.class)
             .run(
                 "--spring.profiles.active=name-hiding,name-hiding-bean",
+                "--vanillabp.adapters.c7.beans-in-expressions=true",
                 "--vanillabp.workflow-modules.c7-it.adapters.c7.resources-location=classpath*:c7-it/name-hiding",
                 "--spring.datasource.url=jdbc:h2:mem:c7-name-hiding-bean;DB_CLOSE_DELAY=-1")
             .close());
@@ -60,6 +63,24 @@ public class Camunda7NamesHidingATaskIT {
     // the element id is no EL name, so the bean of the test about it is no finding here
     assertTrue(!message.contains("'reviewOrder'"), () -> "unexpected message: "
         + message);
+
+  }
+
+  @Test
+  @DisplayName("Where expressions do not reach beans, a bean named like a task definition leaves the task to its method")
+  public void aBeanOutOfReachLeavesTheTaskToItsMethod() throws Exception {
+
+    final var application = new SpringApplicationBuilder(TestApplication.class)
+        .run(
+            "--spring.profiles.active=name-hiding,name-hiding-bean",
+            "--vanillabp.workflow-modules.c7-it.adapters.c7.resources-location=classpath*:c7-it/name-hiding",
+            "--spring.datasource.url=jdbc:h2:mem:c7-name-hiding-bean-out-of-reach;DB_CLOSE_DELAY=-1");
+    try {
+      assertTrue(application.containsBean("chargeCard"), "the bean named like the task definition has to exist");
+      bothMethodsRun(application);
+    } finally {
+      application.close();
+    }
 
   }
 
@@ -103,24 +124,34 @@ public class Camunda7NamesHidingATaskIT {
             "--spring.datasource.url=jdbc:h2:mem:c7-name-hiding-none;DB_CLOSE_DELAY=-1");
     try {
       assertTrue(application.containsBean("reviewOrder"), "the bean named like the element id has to exist");
-      application
-          .getBean(org.springframework.transaction.support.TransactionTemplate.class)
-          .executeWithoutResult(
-              status -> application
-                  .getBean(NameHidingWorkflowService.class)
-                  .startWorkflow("4711"));
-
-      final var repository = application.getBean(NameHidingRepository.class);
-      awaitUntil(
-          application,
-          () -> repository
-              .findById("4711")
-              .map(aggregate -> aggregate.isCharged() && aggregate.isReviewed())
-              .orElse(Boolean.FALSE),
-          "both methods to run: the one of the task definition and the one of the element id");
+      bothMethodsRun(application);
     } finally {
       application.close();
     }
+
+  }
+
+  /**
+   * Starts a workflow and waits until its two tasks ran their methods.
+   */
+  private static void bothMethodsRun(
+      final ConfigurableApplicationContext application) throws Exception {
+
+    application
+        .getBean(org.springframework.transaction.support.TransactionTemplate.class)
+        .executeWithoutResult(
+            status -> application
+                .getBean(NameHidingWorkflowService.class)
+                .startWorkflow("4711"));
+
+    final var repository = application.getBean(NameHidingRepository.class);
+    awaitUntil(
+        application,
+        () -> repository
+            .findById("4711")
+            .map(aggregate -> aggregate.isCharged() && aggregate.isReviewed())
+            .orElse(Boolean.FALSE),
+        "both methods to run: the one of the task definition and the one of the element id");
 
   }
 

@@ -226,9 +226,16 @@ public class Camunda7AdapterBeanRegistrar implements BeanRegistrar {
                         workflowModuleId,
                         bpmnProcessId) -> deploymentOverlay
                             .allowListenersFor(adapterId, workflowModuleId, bpmnProcessId));
-                // a Spring bean named like a task definition takes the expression away
-                // from the method. The startup check asks the context the engine asks
-                deploymentService.setClassOfTheBeanNamed(engine::classOfTheBeanNamed);
+                // either the engine resolves Spring beans, and one named like a task definition
+                // takes the expression away from the method. Or it does not, and a model which
+                // names a bean cannot run. The startup checks ask the context the engine asks
+                if (deploymentOverlay
+                    .enginePropertiesFor(adapterId)
+                    .isBeansInExpressions()) {
+                  deploymentService.setClassOfTheBeanNamed(engine::classOfTheBeanNamed);
+                } else {
+                  deploymentService.setClassOfTheBeanOutOfReach(engine::classOfTheBeanNamed);
+                }
                 // a key at a level which does not read it would change nothing in silence
                 io.vanillabp.camunda7.wiring.Camunda7Listeners.refuseKeysSetAtTaskLevel(
                     adapterId,

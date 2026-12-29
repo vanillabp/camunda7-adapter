@@ -17,10 +17,10 @@ import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskOutcome;
  * by the task definition. A <code>camunda:expression</code> task runs the handler during
  * evaluation. A <code>camunda:delegateExpression</code> task receives the
  * {@link Camunda7WorkflowTaskBehavior}, so a <code>&#64;TaskId</code> task can stay open.
- * The engine asks this resolver LAST. A process variable, and on Spring Boot a bean, has
- * answered a name before this resolver sees it. That is why the start refuses a task
- * definition which a bean or a shared attribute would hide (see decision 46 in the repository's
- * {@code DECISIONS.md}). Every name this resolver does not claim stays unresolved.
+ * The engine asks this resolver LAST. A process variable has answered a name before this
+ * resolver sees it, and so has a bean where the application lets its expressions reach beans.
+ * That is why the start refuses a task definition which a bean or a shared attribute would hide
+ * (see decision 46 in the repository's {@code DECISIONS.md}). Every name this resolver does not claim stays unresolved.
  * <p>
  * <b>Attributes of the workflow aggregate are a MIGRATION FALLBACK here</b>, and it will be
  * removed. Reading the aggregate live made a model which reads <code>${riskAcceptable}</code>
@@ -90,6 +90,11 @@ public class Camunda7TaskELResolver extends ELResolver {
   private final WorkflowTaskInvoker workflowTaskInvoker;
 
   /**
+   * Whether the application has a bean of a name which the engine was not allowed to resolve.
+   */
+  private final java.util.function.Predicate<String> isABeanOutOfReach;
+
+  /**
    * One resolver for the whole engine. It sits behind everything else the engine resolves
    * a name with, so it only sees the names nobody else answered.
    *
@@ -101,8 +106,34 @@ public class Camunda7TaskELResolver extends ELResolver {
       final Camunda7TaskRegistry taskRegistry,
       final WorkflowTaskInvoker workflowTaskInvoker) {
 
+    this(taskRegistry, workflowTaskInvoker, name -> false);
+
+  }
+
+  /**
+   * One resolver for the whole engine, where the application has beans which its expressions may
+   * not reach. The resolver refuses the name of such a bean, and says which key makes it
+   * reachable.
+   * <p>
+   * Leaving the name unresolved is not enough. A task wired by its element ID answers every name
+   * evaluated at its element. An input mapping which names a bean would then run the
+   * <code>&#64;WorkflowTask</code> method. And a conditional event takes a name nobody resolves
+   * for a condition which is not met, so it would wait without a word.
+   *
+   * @param taskRegistry What an EL name evaluated by the engine is looked up in
+   * @param workflowTaskInvoker Where the application's method is called, and what is asked
+   *          whether a name is an attribute of the workflow aggregate instead
+   * @param isABeanOutOfReach Whether a name is the name of a bean which the engine was not
+   *          allowed to resolve
+   */
+  public Camunda7TaskELResolver(
+      final Camunda7TaskRegistry taskRegistry,
+      final WorkflowTaskInvoker workflowTaskInvoker,
+      final java.util.function.Predicate<String> isABeanOutOfReach) {
+
     this.taskRegistry = taskRegistry;
     this.workflowTaskInvoker = workflowTaskInvoker;
+    this.isABeanOutOfReach = isABeanOutOfReach;
 
   }
 
@@ -122,6 +153,11 @@ public class Camunda7TaskELResolver extends ELResolver {
     if (base != null) {
       return null;
     }
+    // the question right below arrives here again where nothing knows an execution, which is so
+    // while a decision is evaluated. Without this line it would be asked without an end
+    if ("execution".equals(property)) {
+      return null;
+    }
 
     final var execution = (ExecutionEntity) context
         .getELResolver()
@@ -130,6 +166,7 @@ public class Camunda7TaskELResolver extends ELResolver {
     // the name counts as resolved only where this resolver answers it
     context.setPropertyResolved(false);
     if (execution == null) {
+      refuseABeanOutOfReach(property.toString());
       return null;
     }
 
@@ -171,6 +208,9 @@ public class Camunda7TaskELResolver extends ELResolver {
         .filter(
             candidate -> tasksOfTheOwnVersion.isTaskDefinitionName(propertyName) || !workflowTaskInvoker
                 .workflowAggregateHasProperty(workflowModuleId, bpmnProcessId, propertyName));
+    if (connectable.filter(task -> isNamedAndServed(task, propertyName)).isEmpty()) {
+      refuseABeanOutOfReach(propertyName);
+    }
     if (connectable.isPresent()) {
       context.setPropertyResolved(true);
       final var behavior = new Camunda7WorkflowTaskBehavior(
@@ -224,6 +264,43 @@ public class Camunda7TaskELResolver extends ELResolver {
     reportLiveRead(workflowModuleId, bpmnProcessId, propertyName);
     context.setPropertyResolved(true);
     return value;
+
+  }
+
+  /**
+   * Whether an expression means this task by its name, and a method of the application serves it.
+   * A task which was only found by its element is not named. And a task without a method was left
+   * to a bean on purpose.
+   */
+  private boolean isNamedAndServed(
+      final Camunda7TaskConnectable task,
+      final String propertyName) {
+
+    return propertyName.equals(task.taskDefinition()) && java.util.stream.Stream
+        .of(propertyName, task.isExecutionListener()
+            ? propertyName
+            : task.elementId())
+        .anyMatch(name -> workflowTaskInvoker
+            .workflowTaskHandlerExists(task.workflowModuleId(), task.bpmnProcessId(), name));
+
+  }
+
+  /**
+   * Fails the evaluation of a name which only a bean could answer.
+   *
+   * @param propertyName The name the expression asks for
+   */
+  private void refuseABeanOutOfReach(
+      final String propertyName) {
+
+    if (!isABeanOutOfReach.test(propertyName)) {
+      return;
+    }
+    throw new ProcessEngineException(
+        ("'%s' is the name of a Spring bean, and the expressions of a model do not reach the beans of the "
+            + "application. Write 'vanillabp.adapters.%s.beans-in-expressions: true' to make every bean reachable, "
+            + "or move what the bean does into a @WorkflowTask method.")
+            .formatted(propertyName, taskRegistry.getAdapterId()));
 
   }
 

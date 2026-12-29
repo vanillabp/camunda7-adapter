@@ -123,8 +123,9 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
   private io.vanillabp.camunda7.engine.Camunda7InstanceIdentity instanceIdentity;
 
   /**
-   * {@code SpringProcessEngineConfiguration} needs it to resolve Spring beans in scripts
-   * and expressions. A named datasource bean is resolved through it, too. It is injected
+   * {@code SpringProcessEngineConfiguration} needs it to resolve Spring beans in scripts, and in
+   * expressions where the application asked for it. A named datasource bean is resolved through
+   * it, too. It is injected
    * through {@link ApplicationContextAware}. The engine is built in
    * {@link #afterPropertiesSet()}, once the context is available.
    */
@@ -253,9 +254,10 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
   }
 
   /**
-   * The class of the Spring bean the engine resolves a name to. The engine asks the
-   * application context exactly this way, before it asks VanillaBP. So a bean found here
-   * hides a task definition of the same name.
+   * The class of the Spring bean of a name. The engine asks the application context exactly
+   * this way where the expressions reach the beans, and it does so before it asks VanillaBP. So
+   * a bean found here hides a task definition of the same name. Where the expressions do not
+   * reach the beans, a model which names one is refused.
    *
    * @param name The EL name
    * @return The class of the bean, empty where the context has no bean of that name
@@ -369,11 +371,12 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
     // class loader of the calling thread, which does not see the application's classes under
     // Spring DevTools or on a thread the application did not start. Version 1 did the same
     configuration.setClassLoader(applicationContext.getClassLoader());
-    // VanillaBP task wiring: a top-level EL name which neither a process variable nor a
-    // Spring bean answers reaches a @WorkflowTask method. The parse listener sets
-    // transaction boundaries like a remote BPMS has them (async before/after)
+    // VanillaBP task wiring: a top-level EL name which no process variable answers reaches a
+    // @WorkflowTask method. A Spring bean answers before it only where the application asked
+    // for it. The parse listener sets transaction boundaries like a remote BPMS has them
+    // (async before/after)
     configuration.setExpressionManager(new Camunda7SpringExpressionManager(
-        applicationContext, taskRegistry, workflowTaskInvoker));
+        applicationContext, properties.isBeansInExpressions(), taskRegistry, workflowTaskInvoker));
     final var parseListener = new io.vanillabp.camunda7.wiring.Camunda7AsyncBpmnParseListener(
         new io.vanillabp.camunda7.wiring.Camunda7TaskCancellationListener(
             workflowTaskInvoker, taskRegistry), new io.vanillabp.camunda7.wiring.Camunda7UserTaskEventListener(

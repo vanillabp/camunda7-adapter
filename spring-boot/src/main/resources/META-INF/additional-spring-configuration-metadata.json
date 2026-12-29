@@ -62,6 +62,12 @@
       "defaultValue": false
     },
     {
+      "name": "vanillabp.adapters.camunda7.beans-in-expressions",
+      "type": "java.lang.Boolean",
+      "description": "Whether an expression in a model reaches the Spring beans of the application, such as '${mailService.send(execution)}'. Without it a model which names a bean does not deploy, because such a model runs on this engine only.",
+      "defaultValue": false
+    },
+    {
       "name": "vanillabp.adapters.camunda7.sleep-until-something-is-due",
       "type": "java.lang.Boolean",
       "description": "Whether the job executor of this adapter id waits until the next job is due, instead of polling. Useful on a database which is billed by use.",

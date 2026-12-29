@@ -16,12 +16,13 @@ public class RepeatedDeliveryProbe {
 
   private final AtomicInteger handlerInvocations = new AtomicInteger();
 
-  private final AtomicBoolean failTheNextJob = new AtomicBoolean();
+  /** Static, because the engine makes the listener which reads it, and not Spring. */
+  private static final AtomicBoolean FAIL_THE_NEXT_JOB = new AtomicBoolean();
 
   public void reset() {
 
     handlerInvocations.set(0);
-    failTheNextJob.set(false);
+    FAIL_THE_NEXT_JOB.set(false);
 
   }
 
@@ -39,16 +40,16 @@ public class RepeatedDeliveryProbe {
 
   public void failTheNextJob() {
 
-    failTheNextJob.set(true);
+    FAIL_THE_NEXT_JOB.set(true);
 
   }
 
   /**
    * @return Whether this job is the one to fail, answered once
    */
-  public boolean thisJobIsTheOneToFail() {
+  public static boolean thisJobIsTheOneToFail() {
 
-    return failTheNextJob.getAndSet(false);
+    return FAIL_THE_NEXT_JOB.getAndSet(false);
 
   }
 

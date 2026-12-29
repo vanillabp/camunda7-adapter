@@ -122,7 +122,8 @@ settings:
         reason: >-
           This is how the adapter connects a BPMN model to the workflow task methods, and how an
           extension adds its parse listeners and history event handlers through an engine customizer
-          bean. A value set from outside would cut these connections.
+          bean. A value set from outside would cut these connections. Whether the expression manager
+          reaches the Spring beans has a key, 'vanillabp.adapters.<id>.beans-in-expressions'.
       - names:
           - customPostCommandInterceptorsTxRequired
           - customPostCommandInterceptorsTxRequiresNew

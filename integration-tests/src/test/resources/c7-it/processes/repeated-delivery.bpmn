@@ -14,7 +14,7 @@
          the task async-before, so the job exists in the first place. -->
     <bpmn:serviceTask id="RD_Task" camunda:expression="${repeatedDeliveryTask}">
       <bpmn:extensionElements>
-        <camunda:executionListener event="end" delegateExpression="${failTheJobOnce}" />
+        <camunda:executionListener event="end" class="io.vanillabp.camunda7.it.FailTheJobOnce" />
       </bpmn:extensionElements>
       <bpmn:incoming>RD_ToTask</bpmn:incoming>
       <bpmn:outgoing>RD_ToEnd</bpmn:outgoing>
