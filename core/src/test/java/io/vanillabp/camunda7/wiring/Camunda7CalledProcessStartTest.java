@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import io.vanillabp.integration.adapter.spi.workflowstart.BpmsInitiatedStartContext;
 import io.vanillabp.integration.adapter.spi.workflowstart.BpmsInitiatedStartInvoker;
 import io.vanillabp.integration.adapter.spi.workflowstart.BpmsInitiatedStartResult;
+import io.vanillabp.integration.adapter.spi.workflowstart.CallingWorkflow;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 import io.vanillabp.spi.service.BpmsStartTrigger;
 
@@ -143,9 +144,16 @@ public class Camunda7CalledProcessStartTest {
   private String theNameReportedToTheCore(
       final BpmsInitiatedStartInvoker invoker) {
 
+    return theContextReportedToTheCore(invoker).getBusinessKey();
+
+  }
+
+  private BpmsInitiatedStartContext theContextReportedToTheCore(
+      final BpmsInitiatedStartInvoker invoker) {
+
     final var context = org.mockito.ArgumentCaptor.forClass(BpmsInitiatedStartContext.class);
     verify(invoker).startWorkflowByBpms(eq(MODULE), eq(CALLED), context.capture());
-    return context.getValue().getBusinessKey();
+    return context.getValue();
 
   }
 
@@ -214,6 +222,74 @@ public class Camunda7CalledProcessStartTest {
         theNameReportedToTheCore(invoker),
         "no call activity started this instance, so there is nobody to inherit a name from");
     verify(instance).setProcessBusinessKey("built-by-the-application");
+
+  }
+
+  @Test
+  @DisplayName("The core is told which workflow called, so it can tell the caller's id from the one of the called workflow")
+  public void theCoreIsToldTheCaller() {
+
+    final var invoker = aCoreAnswering("its-own-aggregate");
+
+    aListenerOn(aRegistryWhere(false), invoker).notify(aCalledInstance());
+
+    assertEquals(
+        new CallingWorkflow(CALLING, CALLERS_NAME),
+        theContextReportedToTheCore(invoker).getCallingWorkflow());
+
+  }
+
+  @Test
+  @DisplayName("The name of a caller which this application does not serve is no id of an aggregate")
+  public void theNameOfAForeignCallerIsNoId() {
+
+    final var invoker = aCoreAnswering("its-own-aggregate");
+    final var onlyTheCalledProcess = new Camunda7BpmsInitiatedStartListener(
+        invoker, aRegistryWhere(false), BpmsStartTrigger.Kind.NONE, (
+            workflowModuleId,
+            bpmnProcessId) -> CALLED.equals(bpmnProcessId));
+
+    onlyTheCalledProcess.notify(aCalledInstance());
+
+    assertEquals(
+        new CallingWorkflow(CALLING, null),
+        theContextReportedToTheCore(invoker).getCallingWorkflow());
+
+  }
+
+  @Test
+  @DisplayName("A caller somebody else deployed is reported without an id, and an unknown one not at all")
+  public void aCallerNobodyKnows() {
+
+    final var invoker = aCoreAnswering("its-own-aggregate");
+    final var foreignCaller = anInstanceOf("Foreign", CALLERS_NAME);
+    when(foreignCaller.getTenantId()).thenReturn("somebody-else");
+    final var called = anInstanceOf(CALLED, null);
+    when(called.getSuperExecution()).thenReturn(foreignCaller);
+
+    aListenerOn(aRegistryWhere(false), invoker).notify(called);
+
+    assertEquals(
+        new CallingWorkflow("Foreign", null),
+        theContextReportedToTheCore(invoker).getCallingWorkflow());
+
+    when(foreignCaller.getProcessDefinitionId()).thenReturn("a definition the engine does not hold");
+    assertNull(Camunda7CallActivities
+        .callingWorkflowOf(foreignCaller, aRegistryWhere(false), (
+            workflowModuleId,
+            bpmnProcessId) -> true));
+
+  }
+
+  @Test
+  @DisplayName("An instance nobody called has no caller")
+  public void anInstanceNobodyCalledHasNoCaller() {
+
+    final var invoker = aCoreAnswering("built-by-the-application");
+
+    aListenerOn(aRegistryWhere(false), invoker).notify(anInstanceOf(CALLED, null));
+
+    assertNull(theContextReportedToTheCore(invoker).getCallingWorkflow());
 
   }
 

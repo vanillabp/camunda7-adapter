@@ -4,8 +4,8 @@
                   id="Definitions_CalledOwnIdCaller"
                   targetNamespace="http://bpmn.io/schema/bpmn">
   <!-- hands every variable, the id of its aggregate among them, to a process which has a
-       workflow aggregate of its own. The event in front of the call activity has a job, so
-       a refused start becomes an incident of that job -->
+       workflow aggregate of its own. The called process waits as long as the variable
+       'childWaitsFor' says -->
   <bpmn:process id="CalledOwnIdCallerProcess" isExecutable="true">
     <bpmn:startEvent id="Event_Start">
       <bpmn:outgoing>Flow_ToJob</bpmn:outgoing>
@@ -19,6 +19,7 @@
     <bpmn:callActivity id="Activity_CallWithId" calledElement="CalledOwnChildProcess">
       <bpmn:extensionElements>
         <camunda:in variables="all" />
+        <camunda:in sourceExpression="PT0S" target="childWaitsFor" />
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_ToCall</bpmn:incoming>
       <bpmn:outgoing>Flow_ToEnd</bpmn:outgoing>
