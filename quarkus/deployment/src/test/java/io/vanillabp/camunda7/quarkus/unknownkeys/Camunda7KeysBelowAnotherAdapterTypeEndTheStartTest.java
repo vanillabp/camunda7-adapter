@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 
 import org.jboss.shrinkwrap.api.ShrinkWrap;
 import org.jboss.shrinkwrap.api.spec.JavaArchive;
@@ -14,16 +15,22 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.maven.dependency.Dependency;
 import io.quarkus.test.QuarkusExtensionTest;
+import io.vanillabp.camunda7.engine.Camunda7ConfigurationKeys;
 import io.vanillabp.camunda7.quarkus.sample.TestAggregate;
 import io.vanillabp.camunda7.quarkus.sample.TestAggregatePersistence;
 import io.vanillabp.camunda7.quarkus.sample.TestWorkflowService;
+import io.vanillabp.integration.adapter.spi.AdapterConfigurationKeys;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Singleton;
 
 /**
  * An application with a second adapter id of another type, as in a migration from Camunda 7 to
  * another BPMS. The mapping of this adapter knows its keys below every adapter id, so a key of
  * this adapter below the other id passes the check for unknown keys. Nothing reads it there, so
- * the adapter ends the start, on all four levels in one message. A key of the platform below the
+ * the platform ends the start, on all four levels in one message. A third type reads the same
+ * keys, as a fork of Camunda 7 does, and that changes nothing. A key of the platform below the
  * same id is left alone.
  * <p>
  * The other adapter is the platform's BPMS double, of type <code>dummy</code>. It is added to
@@ -43,10 +50,25 @@ public class Camunda7KeysBelowAnotherAdapterTypeEndTheStartTest {
 
   private static final String OF_THE_PLATFORM = "vanillabp.adapters.other.name-clash-avoidance";
 
+  /** Names the keys of a third type, which reads what this adapter reads. */
+  @ApplicationScoped
+  public static class ASibling {
+
+    @Produces
+    @Singleton
+    public AdapterConfigurationKeys keysOfTheSibling() {
+
+      return AdapterConfigurationKeys.of("sibling", Camunda7ConfigurationKeys.with(Set.of()).getKeyPatterns());
+
+    }
+
+  }
+
   @RegisterExtension
   static final QuarkusExtensionTest extensionTest = new QuarkusExtensionTest()
       .setArchiveProducer(() -> ShrinkWrap
           .create(JavaArchive.class)
+          .addClass(ASibling.class)
           .addClass(TestAggregate.class)
           .addClass(TestAggregatePersistence.class)
           .addClass(TestWorkflowService.class)
@@ -62,18 +84,18 @@ public class Camunda7KeysBelowAnotherAdapterTypeEndTheStartTest {
       .assertException(throwable -> {
         final var message = UnknownKeyFailure.messagesOf(throwable);
         Assertions.assertTrue(
-            message.contains("These keys are read only below a Camunda 7 adapter id:"),
+            message.contains("These 4 keys stand below an adapter id"),
             () -> "expected the guiding startup failure but got:\n"
                 + message);
         for (final var key : List.of(AT_THE_ADAPTER, AT_THE_WORKFLOW_MODULE, AT_THE_WORKFLOW, AT_THE_TASK)) {
-          Assertions.assertTrue(
-              message.contains("'%s': adapter 'other' is no Camunda 7 adapter, so nothing reads this key."
-                  .formatted(key)),
-              message);
+          Assertions.assertTrue(message.contains(key), message);
         }
-        Assertions.assertFalse(message.contains(OF_THE_PLATFORM), message);
-        Assertions.assertTrue(message.contains("Write each of them below a Camunda 7 adapter id (c7), or remove it."),
+        Assertions.assertTrue(
+            message.contains("Adapter 'other' has the type 'dummy', and that type does not read 'table-prefix' there."),
             message);
+        Assertions.assertTrue(message.contains("only an adapter of type 'camunda7' or 'sibling' reads it."), message);
+        Assertions.assertTrue(message.contains("Write it below 'c7', or remove it."), message);
+        Assertions.assertFalse(message.contains(OF_THE_PLATFORM), message);
       });
 
   /**

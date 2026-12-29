@@ -8,8 +8,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
+import io.vanillabp.camunda7.Camunda7Adapter;
 import io.vanillabp.camunda7.springboot.engine.Camunda7EngineHolder;
 import io.vanillabp.camunda7.springboot.processservice.Camunda7ProcessServiceConfiguration;
+import io.vanillabp.integration.adapter.spi.AdapterConfigurationKeys;
 
 /**
  * Serves Camunda's web applications at <code>/camunda</code> against the engines
@@ -59,6 +61,29 @@ public class Camunda7WebappsAutoConfiguration {
       final Camunda7WebappsProperties properties) {
 
     return new Camunda7WebappsRegistration(engines, properties);
+
+  }
+
+  /**
+   * Names the keys this module reads. They are added to the ones of the adapter, so the platform
+   * knows which adapter type reads them.
+   *
+   * @return The keys below <code>webapps</code>
+   */
+  @Bean
+  public static AdapterConfigurationKeys vanillaBpCamunda7WebappsConfigurationKeys() {
+
+    return AdapterConfigurationKeys
+        .of(
+            Camunda7Adapter.ADAPTER_TYPE,
+            AdapterConfigurationKeys
+                .atTheAdapter(
+                    "webapps.enabled",
+                    "webapps.admin-user.id",
+                    "webapps.admin-user.password",
+                    "webapps.admin-user.first-name",
+                    "webapps.admin-user.last-name",
+                    "webapps.admin-user.email"));
 
   }
 

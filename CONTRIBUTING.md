@@ -298,7 +298,9 @@ Nothing else is needed. Both platforms find the class through `ServiceLoader`, r
 and parse it with the same rules. On Spring Boot the adapter binds each declared key with the bind
 handlers of the platform, so the check for keys nobody reads counts it as read. A key next to it
 which nobody declares still ends the start. On Quarkus the adapter tells the configuration to leave
-exactly the declared names alone, and a key next to them ends the start there as well.
+exactly the declared names alone, and a key next to them ends the start there as well. The
+declared keys are also part of what the adapter names to the platform, see `Camunda7ConfigurationKeys`.
+So the start ends where one stands below the id of another adapter type.
 
 A fork cannot declare:
 
