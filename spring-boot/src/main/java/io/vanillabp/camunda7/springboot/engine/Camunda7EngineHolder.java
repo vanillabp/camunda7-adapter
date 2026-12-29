@@ -410,6 +410,9 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
     configuration
         .setHistoryTimeToLive(io.vanillabp.camunda7.engine.Camunda7HistoryTimeToLive
             .forTheEngine(properties.getHistoryTimeToLive()));
+    // the time to live only says from when on history may go. The engine deletes it in a job,
+    // and it creates that job only where a window is configured
+    io.vanillabp.camunda7.engine.Camunda7HistoryCleanup.applyTo(configuration, properties.getHistoryCleanup());
     // nested values shared by a workflow aggregate become object variables. The
     // application chooses the format they are stored in. It is configured once at the
     // adapter and applied to the engine here, so nobody has to touch the engine
@@ -510,6 +513,9 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
           properties, e);
       throw e;
     }
+    io.vanillabp.camunda7.engine.Camunda7HistoryCleanup
+        .whyNothingIsDeleted(adapterId, configuration)
+        .ifPresent(log::info);
     this.jobExecutorLifecycle = new Camunda7JobExecutorLifecycle(adapterId, this.jobExecutor);
 
   }

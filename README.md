@@ -162,6 +162,15 @@ vanillabp:
       # without a unit ends the start; default: P180D; a process may override it via
       # camunda:historyTimeToLive
       history-time-to-live: P180D
+      # OPTIONAL: when the engine deletes history whose time to live is over. Without
+      # a window it never does, and the start says so. Times of the day as HH:mm, in
+      # quotes because YAML reads 22:00 as a number. An end which is not later than
+      # the start is on the next day
+      history-cleanup:
+        window-start: "22:00"
+        window-end: "05:00"
+        # how many jobs share the work, 1 to 8; default: 1
+        degree-of-parallelism: 1
       # how much history the engine writes: none, activity, audit, full, auto or a
       # level an engine plugin adds. The engine stores it in the database, and a
       # later start with another level fails. Default: full, as in version 1
@@ -2212,7 +2221,7 @@ no eventual-consistency lag and no application-version boundary.
   `error` carries the message of an OPEN incident of that activity.
 - **History level matters:** with history level `none` no element history exists. Then the
   adapter reports the definition and a `null` element history, and it does not fail. Ended
-  workflows stay viewable until the `history-time-to-live` cleanup removes them. After that the
+  workflows stay viewable until the cleanup of the history (`history-cleanup`) removes them. After that the
   core raises the guiding `WorkflowNotFoundException`.
 - Because history is queried, this adapter also reports ENDED workflows as `COMPLETED` to
   VanillaBP's BPMS election (not as "unknown"). This makes viewing ended workflows work. It also

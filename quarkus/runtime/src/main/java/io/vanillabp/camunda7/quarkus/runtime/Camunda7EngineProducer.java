@@ -261,6 +261,12 @@ public class Camunda7EngineProducer {
     keys.dmnFeelLegacyBehavior().ifPresent(properties::setDmnFeelLegacyBehavior);
     keys.allowPluginsToChangeAdapterSettings().ifPresent(properties::setAllowPluginsToChangeAdapterSettings);
     toJobExecutorProperties(keys.jobExecutor(), properties.getJobExecutor());
+    final var historyCleanup = keys.historyCleanup();
+    if (historyCleanup != null) {
+      historyCleanup.windowStart().ifPresent(properties.getHistoryCleanup()::setWindowStart);
+      historyCleanup.windowEnd().ifPresent(properties.getHistoryCleanup()::setWindowEnd);
+      historyCleanup.degreeOfParallelism().ifPresent(properties.getHistoryCleanup()::setDegreeOfParallelism);
+    }
     // the named plugin sections are copied onto the platform-neutral model. So the core
     // builds and configures them the same way on both platforms
     properties

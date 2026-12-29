@@ -53,6 +53,9 @@ package io.vanillabp.camunda7.engine;
  *   <li><code>job-executor.*</code> - OPTIONAL. The thread pool of the job executor, and how it
  *       fetches, locks and orders jobs. Every default is what the adapter did before these keys
  *       existed, see {@link Camunda7JobExecutorProperties}.</li>
+ *   <li><code>history-cleanup.*</code> - OPTIONAL. When the engine deletes the history whose time
+ *       to live is over. Without a window it never does, as in version 1. See
+ *       {@link Camunda7HistoryCleanupProperties}.</li>
  *   <li><code>allow-listeners</code> - OPTIONAL. Whether <code>@WorkflowTask</code> methods
  *       serve the execution listeners somebody MODELLED. It is resolvable per workflow
  *       module and workflow. Default <code>false</code>, see
@@ -235,6 +238,13 @@ public class Camunda7EngineProperties {
    * module of the adapter id.
    */
   private Camunda7JobExecutorProperties jobExecutor = new Camunda7JobExecutorProperties();
+
+  /**
+   * When the engine deletes the history whose time to live is over, below
+   * <code>history-cleanup</code>. There is only this adapter level, because one job of the engine
+   * cleans up for every workflow module of the adapter id.
+   */
+  private Camunda7HistoryCleanupProperties historyCleanup = new Camunda7HistoryCleanupProperties();
 
   /**
    * What the engine does to its schema on boot, e.g. <code>true</code>,
@@ -565,6 +575,27 @@ public class Camunda7EngineProperties {
     this.jobExecutor = jobExecutor == null
         ? new Camunda7JobExecutorProperties()
         : jobExecutor;
+  }
+
+  /**
+   * When the engine deletes the history whose time to live is over.
+   *
+   * @return The keys, never <code>null</code>
+   */
+  public Camunda7HistoryCleanupProperties getHistoryCleanup() {
+    return historyCleanup;
+  }
+
+  /**
+   * When the engine deletes the history whose time to live is over. <code>null</code> means never.
+   *
+   * @param historyCleanup The keys Spring Boot bound, may be <code>null</code>
+   */
+  public void setHistoryCleanup(
+      final Camunda7HistoryCleanupProperties historyCleanup) {
+    this.historyCleanup = historyCleanup == null
+        ? new Camunda7HistoryCleanupProperties()
+        : historyCleanup;
   }
 
   /**

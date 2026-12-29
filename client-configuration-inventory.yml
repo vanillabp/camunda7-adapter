@@ -72,6 +72,12 @@ settings:
         key: vanillabp.adapters.<id>.database-schema-update
       - names: [historyTimeToLive]
         key: vanillabp.adapters.<id>.history-time-to-live (an ISO-8601 duration of whole days, 'P30D' where the engine reads 30)
+      - names: [historyCleanupBatchWindowStartTime]
+        key: vanillabp.adapters.<id>.history-cleanup.window-start
+      - names: [historyCleanupBatchWindowEndTime]
+        key: vanillabp.adapters.<id>.history-cleanup.window-end
+      - names: [historyCleanupDegreeOfParallelism]
+        key: vanillabp.adapters.<id>.history-cleanup.degree-of-parallelism
       - names: [history, historyLevel]
         key: vanillabp.adapters.<id>.history-level
       - names: [idGenerator]
@@ -338,13 +344,10 @@ settings:
           - fridayHistoryCleanupBatchWindowStartTime
           - historyCleanupBatchSize
           - historyCleanupBatchThreshold
-          - historyCleanupBatchWindowEndTime
           - historyCleanupBatchWindowEndTimeAsDate
-          - historyCleanupBatchWindowStartTime
           - historyCleanupBatchWindowStartTimeAsDate
           - historyCleanupBatchWindows
           - historyCleanupDefaultNumberOfRetries
-          - historyCleanupDegreeOfParallelism
           - historyCleanupEnabled
           - historyCleanupJobLogTimeToLive
           - historyCleanupJobPriority
@@ -369,9 +372,10 @@ settings:
           - wednesdayHistoryCleanupBatchWindowEndTime
           - wednesdayHistoryCleanupBatchWindowStartTime
         reason: >-
-          When the engine removes its history again. The adapter works with the defaults of the engine.
-          Only 'history-time-to-live' has a key, because the engine refuses a model without one. How
-          much history the engine writes has the key 'history-level'. An application which needs another value sets it with a
+          The details of how the engine removes its history again. The adapter works with the defaults of
+          the engine. How long the history stays and when it is removed have the keys
+          'history-time-to-live' and 'history-cleanup'. How much history the engine writes has the key
+          'history-level'. An application which needs another value sets it with a
           ProcessEnginePlugin: as a bean on Spring Boot, or as a class under
           'vanillabp.adapters.<id>.engine-plugins' on both platforms.
       - names:

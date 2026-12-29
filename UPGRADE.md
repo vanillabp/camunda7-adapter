@@ -169,7 +169,11 @@ read it as milliseconds and Quarkus as seconds. The message shows the ISO form o
 both readings. `camunda.bpm.generic-properties.properties.history-time-to-live` becomes
 `vanillabp.adapters.<id>.history-time-to-live`, and its value is an ISO-8601 duration of whole days
 now: `30` becomes `P30D`. The engine would still read `30` as days, but a number without a unit ends
-the boot, and so do hours and minutes. For a setting which has no key in version 2, such as the
+the boot, and so do hours and minutes. From 2.1 on the window in which the engine deletes old history
+has keys as well: `history-cleanup-batch-window-start-time` below the same generic properties becomes
+`vanillabp.adapters.<id>.history-cleanup.window-start`, the end time becomes `window-end`, and
+`history-cleanup-degree-of-parallelism` becomes `degree-of-parallelism`. Without a window the engine
+deletes nothing, as in version 1. For a setting which has no key in version 2, such as the
 other `camunda.bpm.generic-properties.*`, the message points to a `ProcessEnginePlugin` bean of
 your application. The `camunda.bpm.eventing.*` keys have no
 successor on purpose: use `@WorkflowTask`, `@TaskEvent` and `@WorkflowEnded` instead. With the
