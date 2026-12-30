@@ -12,6 +12,7 @@ import io.vanillabp.spi.service.WorkflowService;
 import io.vanillabp.spi.service.WorkflowTask;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 
 /**
  * The workflow service of the Quarkus end-to-end application. It has one
@@ -39,7 +40,8 @@ import jakarta.inject.Inject;
                                             bpmnProcessId = "VersionedProcess"), @BpmnProcess(
                                                 bpmnProcessId = "TtlProcess"), @BpmnProcess(
                                                     bpmnProcessId = "MessageEventProcess"), @BpmnProcess(
-                                                        bpmnProcessId = "MessageEndEventProcess")
+                                                        bpmnProcessId = "MessageEndEventProcess"), @BpmnProcess(
+                                                            bpmnProcessId = "CompensationProcess")
     })
 public class C7E2eWorkflowService {
 
@@ -48,6 +50,9 @@ public class C7E2eWorkflowService {
 
   @Inject
   C7NestedTransactionalBean nestedTransactionalBean;
+
+  @Inject
+  TransactionSynchronizationRegistry transactions;
 
   // --- what the application asks of VanillaBP ---
 
@@ -131,6 +136,19 @@ public class C7E2eWorkflowService {
   }
 
   // --- what the engine asks of the application ---
+
+  /**
+   * Compensates a task. It records the transaction it runs in, so the test can see whether two
+   * handlers share one.
+   */
+  @WorkflowTask
+  public void undoTask(
+      final C7E2eAggregate aggregate) {
+
+    aggregate.appendResult("undone in "
+        + transactions.getTransactionKey());
+
+  }
 
   @WorkflowTask
   public void happyTask(

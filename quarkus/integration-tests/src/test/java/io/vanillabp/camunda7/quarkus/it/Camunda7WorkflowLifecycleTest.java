@@ -4,6 +4,7 @@ import static io.vanillabp.integration.test.utils.TestCoverageUtils.testCoverage
 import static io.vanillabp.integration.test.utils.TestJvmArgs.quarkusProdModeTestDefaults;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -71,6 +72,7 @@ public class Camunda7WorkflowLifecycleTest {
           .addAsResource("application.yaml")
           .addAsResource("c7-e2e/processes/task-matrix.bpmn")
           .addAsResource("c7-e2e/processes/message-event.bpmn")
+          .addAsResource("c7-e2e/processes/compensation.bpmn")
           .addAsResource("c7-e2e/processes/signal-catch.bpmn")
           .addAsResource("c7-e2e/processes/aggregate-changed.bpmn")
           .addAsResource("c7-e2e/processes/timer-start.bpmn")
@@ -633,6 +635,22 @@ public class Camunda7WorkflowLifecycleTest {
     await(
         () -> "event-created|event-canceled".equals(resultsOf(aggregateId)),
         "the CANCELED event to be delivered");
+
+  }
+
+  @Test
+  @DisplayName("Each compensation handler runs in a transaction of its own")
+  public void eachCompensationHandlerHasATransactionOfItsOwn() throws Exception {
+
+    final var aggregateId = startProcess("CompensationProcess", true);
+    await(() -> ended(aggregateId), "CompensationProcess to end");
+
+    final var results = List.of(resultsOf(aggregateId).split("\\|"));
+    assertEquals(List.of("happy", "happy"), results.subList(0, 2));
+    assertEquals(4, results.size(), results::toString);
+    assertTrue(results.get(2).startsWith("undone in "), results::toString);
+    assertTrue(results.get(3).startsWith("undone in "), results::toString);
+    assertNotEquals(results.get(2), results.get(3), "the two handlers share no transaction");
 
   }
 

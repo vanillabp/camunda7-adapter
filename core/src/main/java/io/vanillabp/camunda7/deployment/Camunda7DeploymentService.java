@@ -964,16 +964,11 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
     // compensation is the same second token, drawn in another way. It needs its shape. A
     // throw event which compensates two finished activities starts both handlers. The
     // developer has to read WHICH event starts WHICH handlers
-    final var compensation = Camunda7ConcurrentTokens.compensationOf(model, scopedBpmnProcessId);
     workflowTaskWiring
         .reportCompensation(
             workflowModuleId,
             bpmnProcessId,
-            compensation);
-
-    // and all those handlers run in ONE transaction. This is the one promise of decision 5
-    // which this engine does not keep
-    warnAboutCompensationSharingOneTransaction(workflowModuleId, bpmnProcessId, compensation);
+            Camunda7ConcurrentTokens.compensationOf(model, scopedBpmnProcessId));
 
     // What the expressions of this model read. Two checks ask the core about it. The
     // paths are collected once, because both questions are about the same paths
@@ -2406,57 +2401,6 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
                 path,
                 origins.get(path),
                 verdict));
-
-  }
-
-  /**
-   * Says that the compensation handlers of a throw event share one transaction with that
-   * event. This is not what this adapter promises for a service-like task.
-   * <p>
-   * The parse listener writes <code>asyncBefore</code> on every service-like task, the
-   * handlers included. But the engine ignores it there. It starts a compensation handler
-   * outside the normal flow, where no job is created. {@code Camunda7CompensationTokensTest}
-   * measured this on 2026-10-01 against the pinned engine 7.24.0. Both handlers of one throw
-   * event ran in the same command context, and one commit covered both of them. The two
-   * activities they compensated had a transaction each. A handler which fails rolls the
-   * whole compensation back. So the handlers which had already returned run again.
-   * <p>
-   * This is a hint, not a refusal. It is what the engine does with a correct model, not a
-   * mistake somebody made, and no flag changes it. What somebody can change is the handler.
-   * That is why the message asks for a handler which may run twice. Decision 5 in the
-   * repository's DECISIONS.md names the promise, and the exception beside it.
-   *
-   * @param workflowModuleId The workflow module ID
-   * @param bpmnProcessId The PLAIN BPMN process ID
-   * @param compensation The throw events of this model with the handlers they start
-   */
-  private void warnAboutCompensationSharingOneTransaction(
-      final String workflowModuleId,
-      final String bpmnProcessId,
-      final List<io.vanillabp.integration.adapter.spi.workflowtask.CompensationSpec> compensation) {
-
-    compensation
-        .stream()
-        .filter(thrown -> !thrown.handlerIds().isEmpty())
-        .forEach(thrown -> log
-            .warn(
-                """
-                    Camunda7[{}]: the compensation throw event '{}' of BPMN process '{}' (workflow \
-                    module '{}') starts {} compensation handler(s) ('{}'), and this engine runs all \
-                    of them in the transaction of the throw event. A service-like task otherwise \
-                    gets a job and therefore a transaction of its own here, and this adapter writes \
-                    the flags for it, but the engine starts a compensation handler outside the normal \
-                    flow, where it makes no job of it. So those handlers and their side effects share \
-                    one transaction, and a handler which fails rolls back what the handlers before it \
-                    wrote and sends them back to work on the next attempt. Write a compensation handler so that running it twice does no harm, and \
-                    keep work this engine cannot roll back, a call to another system above all, out \
-                    of it.""",
-                adapterId,
-                thrown.throwEventId(),
-                bpmnProcessId,
-                workflowModuleId,
-                thrown.handlerIds().size(),
-                String.join("', '", thrown.handlerIds())));
 
   }
 

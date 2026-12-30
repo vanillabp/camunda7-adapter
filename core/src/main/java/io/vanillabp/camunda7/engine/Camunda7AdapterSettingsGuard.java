@@ -104,6 +104,8 @@ public final class Camunda7AdapterSettingsGuard {
               ProcessEngineConfigurationImpl::isTransactionsExternallyManaged),
           Setting.list("customPreBPMNParseListeners", ProcessEngineConfigurationImpl::getCustomPreBPMNParseListeners),
           Setting.list("customPostBPMNParseListeners", ProcessEngineConfigurationImpl::getCustomPostBPMNParseListeners),
+          Setting.list("customEventHandlers", ProcessEngineConfigurationImpl::getCustomEventHandlers),
+          Setting.list("customJobHandlers", ProcessEngineConfigurationImpl::getCustomJobHandlers),
           Setting.value("expressionManager", ProcessEngineConfigurationImpl::getExpressionManager),
           Setting.value("historyEventHandler", ProcessEngineConfigurationImpl::getHistoryEventHandler),
           Setting

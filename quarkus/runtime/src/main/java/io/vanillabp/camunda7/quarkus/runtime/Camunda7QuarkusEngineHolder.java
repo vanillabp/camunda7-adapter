@@ -180,6 +180,8 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
     configuration.setExpressionManager(new Camunda7TaskExpressionManager(taskRegistry, workflowTaskInvoker));
     configuration.setCustomPreBPMNParseListeners(new java.util.ArrayList<>(
         java.util.List.of(parseListener)));
+    // the flags which the parse listener sets on a compensation handler count only with this
+    io.vanillabp.camunda7.wiring.Camunda7CompensationHandlerJobs.applyTo(configuration, taskRegistry);
     configuration.setProcessEngineName("vanillabp-camunda7-%s".formatted(adapterId));
     configuration.setDataSource(dataSource);
     configuration.setDatabaseSchemaUpdate(properties.getDatabaseSchemaUpdate());

@@ -84,8 +84,9 @@ public class Camunda7ConcurrentTokens {
    * the workflow holds one token per handler. Every one of those handlers is an ordinary
    * workflow task which writes the same workflow aggregate.
    * <p>
-   * This engine starts the handlers one after the other, not next to each other. This was
-   * measured on 7.24 by {@code Camunda7CompensationTokensTest}. The report is made anyway.
+   * This engine runs the handlers one after the other, not next to each other. Each one has a
+   * job of its own, and the jobs of one workflow exclude each other. This was measured on 7.24
+   * by {@code Camunda7CompensationHandlerJobsTest}. The report is made anyway.
    * This check asks whether the process can hold more than one token. Both compensating
    * executions exist from the moment the throw event runs. A handler which WAITS, for
    * example a user task, keeps its token while the next handler is started. The

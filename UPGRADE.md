@@ -455,6 +455,17 @@ From 2.1 on the failure belongs to the start of the workflow. So there is no wor
 stays in the outbox. If you want a boundary in such a place, put an intermediate throw event without
 a trigger there and set the flag on it. The adapter leaves the flags of such an event alone.
 
+**From 2.1 on, each compensation handler has a transaction of its own as well.** In version 1 and in
+2.0 all handlers of a compensation throw event ran in one transaction. If one of them failed, all of
+them ran again. Now only the failed one is repeated, and its incident is at the handler. You do not
+have to change anything, also not for workflows which already run. Two things are worth knowing:
+
+- The handlers still run one after the other, and usually the newest work is undone first. But this
+  order is not promised, and a handler which waits for its next retry no longer stops the others. If
+  the undoing works in one order only, draw that order in the model.
+- What a handler wrote stays, although another handler fails later. If your code counted on a
+  rollback of all of them, change it.
+
 Three things stay different from version 1, in 2.0 and later:
 
 - The message start event of a process gets no `asyncBefore`. Your workflow starts after your commit

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="CompensationDefinitions" targetNamespace="http://vanillabp.io/test">
+  <bpmn:process id="CompensationProcess" isExecutable="true">
+    <bpmn:startEvent id="CO_Start" />
+    <bpmn:sequenceFlow id="CO_ToRoom" sourceRef="CO_Start" targetRef="CO_Room" />
+    <bpmn:serviceTask id="CO_Room" camunda:expression="${happyTask}" />
+    <bpmn:boundaryEvent id="CO_RoomWasBooked" attachedToRef="CO_Room">
+      <bpmn:compensateEventDefinition id="CO_RoomWasBookedDef" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="CO_CancelRoom" isForCompensation="true" camunda:expression="${undoTask}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="reason">no visa</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="CO_ToFlight" sourceRef="CO_Room" targetRef="CO_Flight" />
+    <bpmn:serviceTask id="CO_Flight" camunda:expression="${happyTask}" />
+    <bpmn:boundaryEvent id="CO_FlightWasBooked" attachedToRef="CO_Flight">
+      <bpmn:compensateEventDefinition id="CO_FlightWasBookedDef" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="CO_CancelFlight" isForCompensation="true" camunda:expression="${undoTask}" />
+    <bpmn:sequenceFlow id="CO_ToUndo" sourceRef="CO_Flight" targetRef="CO_Undo" />
+    <bpmn:intermediateThrowEvent id="CO_Undo">
+      <bpmn:compensateEventDefinition id="CO_UndoDef" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="CO_ToEnd" sourceRef="CO_Undo" targetRef="CO_End" />
+    <bpmn:endEvent id="CO_End" />
+    <bpmn:association id="CO_ToCancelRoom" associationDirection="One" sourceRef="CO_RoomWasBooked" targetRef="CO_CancelRoom" />
+    <bpmn:association id="CO_ToCancelFlight" associationDirection="One" sourceRef="CO_FlightWasBooked" targetRef="CO_CancelFlight" />
+  </bpmn:process>
+</bpmn:definitions>
