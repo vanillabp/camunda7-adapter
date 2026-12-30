@@ -199,6 +199,11 @@ public final class Camunda7CompensationHandlerJobs {
      * A handler can also be started by hand, with a modification of the process instance. The
      * engine runs it like any other element then. What tells the two apart is the question the
      * engine itself asks when a handler ends: does an execution above it throw a compensation?
+     * <p>
+     * A round of a handler with a loop would pass this question as well, because the element
+     * inside of the loop is the one marked for compensation. No such round exists today: the
+     * engine starts that element once and never starts the loop. An engine which starts the loop
+     * needs a third question here. A test runs such handlers, so it will tell.
      */
     private static boolean startsACompensationHandler(
         final AsyncContinuationConfiguration configuration,

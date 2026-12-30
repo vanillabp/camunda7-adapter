@@ -32,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import io.vanillabp.camunda7.ParseListeners;
@@ -471,6 +472,53 @@ public class Camunda7CompensationHandlerJobsTest {
       runJobs(engine, job -> true);
       assertEquals("Report", runs.getLast().element());
       assertEquals(0, engine.getRuntimeService().createProcessInstanceQuery().count());
+    } finally {
+      engine.close();
+    }
+
+  }
+
+  /**
+   * The engine compensates with the element inside of the loop and never starts the loop. That is
+   * a limit of the engine and not a decision of this adapter. If this test turns red after an
+   * update of the engine, the engine runs the loop now. Then the job handler of
+   * {@link Camunda7CompensationHandlerJobs} has to tell a round of the loop from the handler.
+   */
+  @ParameterizedTest
+  @CsvSource({
+      "false, false", "false, true", "true, false", "true, true"
+  })
+  @DisplayName("A handler with a loop runs once and leaves nothing behind, with and without the jobs")
+  public void aHandlerWithALoopRunsOnce(
+      final boolean withTheJobs,
+      final boolean sequential) {
+
+    final var engine = engine("loop-%s-%s".formatted(withTheJobs, sequential), withTheJobs, false);
+    try {
+      deploy(
+          engine,
+          Model.IN_THE_PROCESS.content
+              .replace(
+                  handler("CancelRoom", ""),
+                  handler("CancelRoom", """
+                      <multiInstanceLoopCharacteristics isSequential="%s"><loopCardinality>3</loopCardinality>\
+                      </multiInstanceLoopCharacteristics>""".formatted(sequential))));
+      assertTrue(
+          engine
+              .getRepositoryService()
+              .getBpmnModelInstance(
+                  engine.getRepositoryService().createProcessDefinitionQuery().singleResult()
+                      .getId()).<org.camunda.bpm.model.bpmn.instance.Activity>getModelElementById("CancelRoom")
+              .getLoopCharacteristics() != null,
+          "the deployed handler has the loop");
+      start(engine);
+      runJobs(engine, job -> true);
+
+      assertEquals(1, runsOf(Set.of("CancelRoom")).size(), "once, and not once per item");
+      assertEquals(1, runsOf(Set.of("CancelFlight")).size());
+      assertEquals("Report", runs.getLast().element());
+      assertEquals(0, engine.getRuntimeService().createExecutionQuery().count(), "no execution is left");
+      assertEquals(0, engine.getManagementService().createJobQuery().count(), "and no job");
     } finally {
       engine.close();
     }

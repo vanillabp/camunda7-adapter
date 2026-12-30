@@ -72,6 +72,9 @@ order nobody promises.
   a rolling update or after going back. It runs the job of a plain handler. The job of a handler with
   an input or output mapping fails there, if the compensated task is not in a subprocess. It uses up
   its retries and works again once the new version runs and somebody raises them.
+- **A handler which is a multi-instance activity** runs once and not once per item, sequential or
+  parallel, with and without the jobs. That is the engine: it starts the element inside of the loop and
+  never the loop, and nothing is left behind.
 - **A process nobody claims** stays as modelled (decision 43), also where its model has the flag.
 - **A handler which is a user task, a receive task, a call activity or a subprocess** starts as before.
   The service tasks inside a subprocess or a called process have a job each anyway.
@@ -85,7 +88,9 @@ adapter. In the decision about the transaction boundaries of version 1, the line
 says that the flags do nothing there, and now they do.
 
 The list of watched settings in decision 61 grows by `customEventHandlers` and `customJobHandlers`. A
-plugin may add entries to both, but it may not remove the adapter's.
+plugin may add entries to both, but it may not remove the adapter's. If a plugin adds a handler for the
+same type behind the adapter's (`compensate` or `async-continuation`), the engine uses that one without
+a word, and the guard does not see it, because the adapter's entry is still in the list.
 
 #### Camunda 8
 

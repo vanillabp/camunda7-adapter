@@ -458,13 +458,22 @@ a trigger there and set the flag on it. The adapter leaves the flags of such an 
 **From 2.1 on, each compensation handler has a transaction of its own as well.** In version 1 and in
 2.0 all handlers of a compensation throw event ran in one transaction. If one of them failed, all of
 them ran again. Now only the failed one is repeated, and its incident is at the handler. You do not
-have to change anything, also not for workflows which already run. Two things are worth knowing:
+have to change anything, also not for workflows which already run. Three things are worth knowing:
 
 - The handlers still run one after the other, and usually the newest work is undone first. But this
   order is not promised, and a handler which waits for its next retry no longer stops the others. If
   the undoing works in one order only, draw that order in the model.
 - What a handler wrote stays, although another handler fails later. If your code counted on a
   rollback of all of them, change it.
+- During a rolling update, nodes with the old and the new version run next to each other. An old node
+  can then take the job of a compensation handler which has an input or output mapping. The handler
+  fails there. If this uses up its retries, the workflow stops at the throw event. After the update,
+  look in the engine's cockpit for incidents at compensation handlers, with the message
+  `Cannot invoke "...ActivityImpl.isScope()" because "activity" is null`. Once every node runs the new
+  version, raise the retries of these jobs. The handler then runs again, and the workflow goes on.
+  Everything the handler wrote into your database in a failed attempt was rolled back. A call it made
+  to another system was not, so it can go out again. The same can happen if you go back to an older
+  version while a handler waits.
 
 Three things stay different from version 1, in 2.0 and later:
 
