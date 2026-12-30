@@ -234,7 +234,7 @@ public class Camunda7CalledProcessStartTest {
     aListenerOn(aRegistryWhere(false), invoker).notify(aCalledInstance());
 
     assertEquals(
-        new CallingWorkflow(CALLING, CALLERS_NAME),
+        new CallingWorkflow(MODULE, CALLING, CALLERS_NAME),
         theContextReportedToTheCore(invoker).getCallingWorkflow());
 
   }
@@ -252,13 +252,13 @@ public class Camunda7CalledProcessStartTest {
     onlyTheCalledProcess.notify(aCalledInstance());
 
     assertEquals(
-        new CallingWorkflow(CALLING, null),
+        new CallingWorkflow(MODULE, CALLING, null),
         theContextReportedToTheCore(invoker).getCallingWorkflow());
 
   }
 
   @Test
-  @DisplayName("A caller somebody else deployed is reported without an id, and an unknown one not at all")
+  @DisplayName("A caller somebody else deployed is reported without a module and an id, and an unknown one not at all")
   public void aCallerNobodyKnows() {
 
     final var invoker = aCoreAnswering("its-own-aggregate");
@@ -270,7 +270,7 @@ public class Camunda7CalledProcessStartTest {
     aListenerOn(aRegistryWhere(false), invoker).notify(called);
 
     assertEquals(
-        new CallingWorkflow("Foreign", null),
+        new CallingWorkflow(null, "Foreign", null),
         theContextReportedToTheCore(invoker).getCallingWorkflow());
 
     when(foreignCaller.getProcessDefinitionId()).thenReturn("a definition the engine does not hold");
