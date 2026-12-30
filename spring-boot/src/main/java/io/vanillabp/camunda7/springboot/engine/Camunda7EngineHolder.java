@@ -742,7 +742,7 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
     if (taskExecutor != null) {
       taskExecutor.shutdown();
     }
-    log.info("Camunda7[{}]: engine closed", adapterId);
+    log.debug("Camunda7[{}]: engine closed", adapterId);
 
   }
 

@@ -50,7 +50,9 @@ import io.vanillabp.spi.process.ProcessService;
 @SpringBootTest(classes = TestApplication.class, properties = {
     // a database of its own. Otherwise the phase-two outbox of a test class which Spring
     // keeps cached would dispatch the entries of the next one.
-    "spring.datasource.url=jdbc:h2:mem:c7-start-workflow-it;DB_CLOSE_DELAY=-1"
+    "spring.datasource.url=jdbc:h2:mem:c7-start-workflow-it;DB_CLOSE_DELAY=-1",
+    // one test reads there what the engine is given
+    "logging.level.io.vanillabp.trail=DEBUG"
 })
 @ExtendWith(SuppressOutputExtension.class)
 @SuppressOutputExtension.SuppressBackgroundOutput
@@ -152,8 +154,8 @@ public class Camunda7StartWorkflowIT {
     assertTrue(
         reported
             .contains(
-                "started workflow '%s' of workflow module '%s' (tenant '%s', business key '%s')"
-                    .formatted(BPMN_PROCESS_ID, MODULE_ID, MODULE_ID, aggregateId)),
+                "start a workflow of the process '%s' (tenant '%s') for aggregate '%s'"
+                    .formatted(BPMN_PROCESS_ID, MODULE_ID, aggregateId)),
         () -> "'by-adapter' deploys into a tenant named after the workflow module, so the start has "
             + "to name that tenant and no second process id: "
             + reported);

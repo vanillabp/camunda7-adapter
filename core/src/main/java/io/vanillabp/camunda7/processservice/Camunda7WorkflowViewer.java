@@ -15,6 +15,7 @@ import org.camunda.bpm.engine.RuntimeService;
 import org.camunda.bpm.engine.history.HistoricProcessInstance;
 import org.camunda.bpm.model.bpmn.instance.CallActivity;
 
+import io.vanillabp.camunda7.wiring.Camunda7EngineCall;
 import io.vanillabp.spi.process.ProcessDefinition;
 import io.vanillabp.spi.process.WorkflowElementHistory;
 import io.vanillabp.spi.process.WorkflowElementType;
@@ -131,8 +132,13 @@ public class Camunda7WorkflowViewer {
       final String processDefinitionId) {
 
     try {
-      return repositoryService
-          .getProcessModel(processDefinitionId);
+      // the engine throws where it does not know the definition
+      return Camunda7EngineCall
+          .ask(
+              () -> repositoryService.getProcessModel(processDefinitionId),
+              model -> "the model is there",
+              "read the BPMN model of process definition '{}'",
+              processDefinitionId);
     } catch (final ProcessEngineException e) {
       log.debug(
           "Camunda7[{}]: no BPMN XML for process definition '{}'",

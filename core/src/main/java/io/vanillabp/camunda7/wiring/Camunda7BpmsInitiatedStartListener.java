@@ -10,9 +10,13 @@ import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.vanillabp.integration.adapter.spi.observability.DeliveryLogContext;
 import io.vanillabp.integration.adapter.spi.workflowstart.BpmsInitiatedStartContext;
 import io.vanillabp.integration.adapter.spi.workflowstart.BpmsInitiatedStartInvoker;
 import io.vanillabp.integration.adapter.spi.workflowstart.CallingWorkflow;
+import io.vanillabp.integration.spi.observability.BpmsStep;
+import io.vanillabp.integration.spi.observability.DebugTrail;
+import io.vanillabp.integration.spi.observability.LogContext;
 import io.vanillabp.spi.service.BpmsStartTrigger;
 
 /**
@@ -183,19 +187,7 @@ public class Camunda7BpmsInitiatedStartListener implements ExecutionListener {
       // a called process is a step of the workflow which called it, so its start is not
       // reported. Only the name is left to do. The called instance needs it for its tasks. See
       // decision 44 in the repository's DECISIONS.md
-      if (inheritedBusinessKey != null) {
-        ((PvmExecutionImpl) execution).setProcessBusinessKey(inheritedBusinessKey);
-      }
-      log
-          .debug(
-              "Camunda7: '{}' of workflow module '{}' (instance '{}') is a called process and goes by "
-                  + "the name '{}' - its start is a step of the calling workflow and is not reported",
-              bpmnProcessId,
-              workflowModuleId,
-              execution.getProcessInstanceId(),
-              ownBusinessKey != null
-                  ? ownBusinessKey
-                  : inheritedBusinessKey);
+      handTheNameOn(execution, workflowModuleId, bpmnProcessId, ownBusinessKey, inheritedBusinessKey);
       return;
     }
     final var businessKey = ownBusinessKey != null
@@ -205,60 +197,92 @@ public class Camunda7BpmsInitiatedStartListener implements ExecutionListener {
     final var signalName = taskRegistry
         .signalNameOfStartEvent(workflowModuleId, processDefinitionKey, execution.getCurrentActivityId());
     final var processVersion = taskRegistry.versionOfDefinition(execution.getProcessDefinitionId());
-    final var result = bpmsInitiatedStartInvoker
-        .startWorkflowByBpms(
-            workflowModuleId,
-            bpmnProcessId,
-            contextOf(execution, signalName, processVersion, businessKey));
+    final var start = contextOf(execution, signalName, processVersion, businessKey);
+    try (var logContext = DeliveryLogContext.ofStart(workflowModuleId, bpmnProcessId, start)) {
+      DebugTrail
+          .step(
+              BpmsStep.RECEIVED_FROM_BPMS,
+              "the start of a workflow at '{}' ({})",
+              start.getStartEventId(),
+              kind);
+      final String workflowAggregateId;
+      try {
+        workflowAggregateId = bpmsInitiatedStartInvoker
+            .startWorkflowByBpms(workflowModuleId, bpmnProcessId, start)
+            .workflowAggregateId();
+      } catch (final RuntimeException e) {
+        Camunda7DeliveringJob.handBackTheFailure(e);
+        throw e;
+      }
+      LogContext.add(LogContext.WORKFLOW_AGGREGATE_ID, workflowAggregateId);
 
-    if (inheritedBusinessKey != null) {
-      // the called process continues the business case of its caller, so it goes by the
-      // same name. It is written here because the deployed model had nothing to carry it
-      ((PvmExecutionImpl) execution).setProcessBusinessKey(inheritedBusinessKey);
-      log
-          .debug(
-              "Camunda7: '{}' of workflow module '{}' (instance '{}') was called by a call activity "
-                  + "naming it in an expression and works on the workflow aggregate of its caller, so "
-                  + "it goes by the caller's name '{}'",
-              bpmnProcessId,
-              workflowModuleId,
-              execution.getProcessInstanceId(),
-              inheritedBusinessKey);
-      return;
+      if (inheritedBusinessKey != null) {
+        // the called process continues the business case of its caller, so it goes by the
+        // same name. It is written here because the deployed model had nothing to carry it
+        ((PvmExecutionImpl) execution).setProcessBusinessKey(inheritedBusinessKey);
+        DebugTrail
+            .step(
+                BpmsStep.HANDED_BACK_TO_BPMS,
+                "the called process works on the aggregate of its caller and goes by the same name");
+        return;
+      }
+
+      if (businessKey != null) {
+        // the instance already carries the name of a workflow aggregate which exists. The
+        // core refuses every other case. So there is nothing to write
+        DebugTrail.step(BpmsStep.HANDED_BACK_TO_BPMS, "the workflow has its aggregate already");
+        return;
+      }
+
+      // nobody named this workflow, so the application just did. The name becomes this
+      // adapter's handle on it (the business key). It is set in the same transaction which
+      // created the instance
+      ((PvmExecutionImpl) execution).setProcessBusinessKey(workflowAggregateId);
+      DebugTrail
+          .step(
+              BpmsStep.HANDED_BACK_TO_BPMS,
+              "VanillaBP did not start this workflow. The application named it '{}'",
+              workflowAggregateId);
     }
 
-    if (businessKey != null) {
-      // the instance already carries the name of a workflow aggregate which exists. The
-      // core refuses every other case. So there is nothing to write and nothing to say
-      log
-          .debug(
-              "Camunda7: the start of '{}' of workflow module '{}' at start event '{}' names workflow "
-                  + "aggregate '{}', which exists - this workflow is already ours",
-              bpmnProcessId,
-              workflowModuleId,
-              execution.getCurrentActivityId(),
-              result.workflowAggregateId());
-      return;
-    }
+  }
 
-    // nobody named this workflow, so the application just did. The name becomes this
-    // adapter's handle on it (the business key). It is set in the same transaction which
-    // created the instance
-    ((PvmExecutionImpl) execution).setProcessBusinessKey(result.workflowAggregateId());
+  /**
+   * Gives an instance of a called process the name of the workflow which called it, where the
+   * model could not say it. The start of a called process is not reported.
+   */
+  private void handTheNameOn(
+      final DelegateExecution execution,
+      final String workflowModuleId,
+      final String bpmnProcessId,
+      final String ownBusinessKey,
+      final String inheritedBusinessKey) {
 
-    // worth a line of its own. Nobody asked VanillaBP for this workflow, and the
-    // application learns about it only from here on. INFO and not WARN, because the
-    // workflow is in order once it has its aggregate. And it comes once per workflow,
-    // not once per delivery
-    log
-        .info(
-            "Camunda7: '{}' of workflow module '{}' was started past VanillaBP (instance '{}', start "
-                + "event '{}') - the application named it '{}' and built its workflow aggregate",
-            bpmnProcessId,
+    try (var logContext = LogContext
+        .open(
+            LogContext.ACTION_WORKFLOW_STARTED_BY_BPMS,
             workflowModuleId,
-            execution.getProcessInstanceId(),
-            execution.getCurrentActivityId(),
-            result.workflowAggregateId());
+            bpmnProcessId,
+            ownBusinessKey != null
+                ? ownBusinessKey
+                : inheritedBusinessKey)
+        .with(LogContext.ADAPTER, taskRegistry.getAdapterId())
+        .with(LogContext.WORKFLOW_ID, execution.getProcessInstanceId())) {
+      DebugTrail
+          .step(
+              BpmsStep.RECEIVED_FROM_BPMS,
+              "the start of a called process at '{}'",
+              execution.getCurrentActivityId());
+      if (inheritedBusinessKey != null) {
+        ((PvmExecutionImpl) execution).setProcessBusinessKey(inheritedBusinessKey);
+      }
+      DebugTrail
+          .step(
+              BpmsStep.HANDED_BACK_TO_BPMS,
+              inheritedBusinessKey != null
+                  ? "the name of the calling workflow. The start is a step of that workflow and is not reported"
+                  : "nothing. The start is a step of the calling workflow and is not reported");
+    }
 
   }
 

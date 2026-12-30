@@ -407,7 +407,7 @@ public class Camunda7AsyncBpmnParseListener extends AbstractBpmnParseListener {
     if (takenAway.isEmpty()) {
       return;
     }
-    log.info(
+    log.debug(
         "Camunda7: VanillaBP decides where the transactions of BPMN process '{}' (tenant '{}') begin "
             + "and end, so these flags of the model do not count: {}. You can remove them from the "
             + "model.",

@@ -374,7 +374,7 @@ promised.
 
 There is nothing to configure and nothing to remove. An application which keeps the old model
 deployed sees no change, because then no id is declared without a model. An application which
-deleted the old file gets one log line per declared id on every start. The line says how many
+deleted the old file finds one line per declared id at DEBUG on every start. The line says how many
 versions were wired. This costs no extra query: the check for old process versions runs that query
 anyway.
 
@@ -445,7 +445,7 @@ If you go to 2.0, look at these places of your models:
 - **The message start event of an event subprocess.** Version 1 set `asyncBefore`.
 
 If you go to 2.1 or later, you do not need any of that. The adapter sets these flags itself, and it
-takes away the ones of the second point. Flags you set for 2.0 do no harm. One INFO line per process
+takes away the ones of the second point. Flags you set for 2.0 do no harm. One DEBUG line per process
 names the flags which were taken away. The new boundaries also hold for workflows which already run.
 A workflow which waits in such a place goes on.
 

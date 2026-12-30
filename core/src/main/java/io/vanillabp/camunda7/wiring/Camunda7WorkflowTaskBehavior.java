@@ -7,11 +7,14 @@ import org.camunda.bpm.engine.delegate.DelegateExecution;
 import org.camunda.bpm.engine.impl.bpmn.behavior.AbstractBpmnActivityBehavior;
 import org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution;
 
+import io.vanillabp.integration.adapter.spi.observability.DeliveryLogContext;
 import io.vanillabp.integration.adapter.spi.workflowtask.MultiInstanceValue;
 import io.vanillabp.integration.adapter.spi.workflowtask.TaskInvocationContext;
 import io.vanillabp.integration.adapter.spi.workflowtask.TaskKind;
 import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskInvoker;
 import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskOutcome;
+import io.vanillabp.integration.spi.observability.BpmsStep;
+import io.vanillabp.integration.spi.observability.DebugTrail;
 
 /**
  * Executes a <code>&#64;WorkflowTask</code> method for one BPMN task, through the core's
@@ -186,10 +189,72 @@ public class Camunda7WorkflowTaskBehavior extends AbstractBpmnActivityBehavior {
   WorkflowTaskOutcome invokeHandler(
       final DelegateExecution execution) {
 
-    final var outcome = workflowTaskInvoker.invokeWorkflowTask(
-        connectable.workflowModuleId(),
-        connectable.bpmnProcessId(),
-        new Camunda7TaskInvocationContext(connectable, execution, taskRegistry));
+    final var delivery = new Camunda7TaskInvocationContext(connectable, execution, taskRegistry);
+    // the context ends before the engine runs on. What the engine does next in this thread is not
+    // about this task any more
+    try (var logContext = DeliveryLogContext
+        .ofTask(connectable.workflowModuleId(), connectable.bpmnProcessId(), delivery)) {
+      DebugTrail
+          .step(
+              BpmsStep.RECEIVED_FROM_BPMS,
+              "{} at '{}' ({})",
+              connectable.isExecutionListener()
+                  ? "a listener"
+                  : "a task",
+              connectable.elementId(),
+              Camunda7DeliveringJob.describe());
+      final WorkflowTaskOutcome outcome;
+      try {
+        outcome = runTheHandler(delivery, execution);
+      } catch (final RuntimeException e) {
+        Camunda7DeliveringJob.handBackTheFailure(e);
+        throw e;
+      }
+      if (outcome.kind() == WorkflowTaskOutcome.Kind.BPMN_ERROR) {
+        DebugTrail
+            .step(
+                BpmsStep.HANDED_BACK_TO_BPMS,
+                connectable.isExecutionListener()
+                    ? "a failure, because a listener cannot raise the BPMN error '{}'"
+                    : "the BPMN error '{}'",
+                scopedErrorCode(outcome.errorCode()));
+        // for the error boundary event. The aggregate changes were saved. On the application's
+        // datasource they commit with the engine's transaction (the V1 contract). The values were
+        // written before, because the flow behind the error boundary may branch on them as well
+        throw outcome.errorName() != null
+            ? new BpmnError(scopedErrorCode(outcome.errorCode()), outcome.errorName())
+            : new BpmnError(scopedErrorCode(outcome.errorCode()));
+      }
+      DebugTrail.step(BpmsStep.HANDED_BACK_TO_BPMS, whatTheEngineIsTold(outcome));
+      return outcome;
+    }
+
+  }
+
+  private String whatTheEngineIsTold(
+      final WorkflowTaskOutcome outcome) {
+
+    if (connectable.isExecutionListener()) {
+      return "the listener is done";
+    }
+    if (outcome.kind() != WorkflowTaskOutcome.Kind.COMPLETION_PENDING) {
+      return "the task is complete";
+    }
+    return connectable.type() == Camunda7TaskConnectable.Type.EXPRESSION
+        ? "a failure, because a task of this kind cannot stay open"
+        : "the task stays open until the application completes it";
+
+  }
+
+  /**
+   * Runs the method of the application and writes what it changed into the engine.
+   */
+  private WorkflowTaskOutcome runTheHandler(
+      final TaskInvocationContext delivery,
+      final DelegateExecution execution) {
+
+    final var outcome = workflowTaskInvoker
+        .invokeWorkflowTask(connectable.workflowModuleId(), connectable.bpmnProcessId(), delivery);
     // what the handler computed has to reach the engine BEFORE it evaluates what comes
     // next. Otherwise a gateway right behind this task would decide on the values of the
     // last ProcessService call. They are written here, inside the engine's transaction, so
@@ -197,14 +262,6 @@ public class Camunda7WorkflowTaskBehavior extends AbstractBpmnActivityBehavior {
     // commits with them. An engine on a datasource of its own saw the aggregate commit
     // before, in the transaction VanillaBP opened around the handler
     writeSharedValues(execution);
-    if (outcome.kind() == WorkflowTaskOutcome.Kind.BPMN_ERROR) {
-      // for the error boundary event. The aggregate changes were saved. On the application's
-      // datasource they commit with the engine's transaction (the V1 contract). The values are written above,
-      // because the flow behind the error boundary may branch on them as well
-      throw outcome.errorName() != null
-          ? new BpmnError(scopedErrorCode(outcome.errorCode()), outcome.errorName())
-          : new BpmnError(scopedErrorCode(outcome.errorCode()));
-    }
     return outcome;
 
   }
@@ -250,14 +307,18 @@ public class Camunda7WorkflowTaskBehavior extends AbstractBpmnActivityBehavior {
     if (sharedValues.isEmpty()) {
       return;
     }
-    execution
-        .setVariables(
-            io.vanillabp.camunda7.sync.Camunda7Variables
-                .of(
-                    sharedValues,
-                    taskRegistry.serializationFormatFor(
-                        connectable.workflowModuleId(),
-                        connectable.bpmnProcessId())));
+    final var variables = io.vanillabp.camunda7.sync.Camunda7Variables
+        .of(
+            sharedValues,
+            taskRegistry
+                .serializationFormatFor(
+                    connectable.workflowModuleId(),
+                    connectable.bpmnProcessId()));
+    Camunda7EngineCall
+        .tell(
+            () -> execution.setVariables(variables),
+            "write the shared values {}",
+            variables.keySet());
 
   }
 

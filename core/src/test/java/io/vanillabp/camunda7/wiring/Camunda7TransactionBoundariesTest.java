@@ -408,7 +408,7 @@ public class Camunda7TransactionBoundariesTest {
   }
 
   @Test
-  @DisplayName("One INFO line per process names the flags which do not count, and only those")
+  @DisplayName("One DEBUG line per process names the flags which do not count, and only those")
   public void theFlagsWhichDoNotCountAreNamed(
       final CapturedOutput output) {
 
@@ -434,7 +434,7 @@ public class Camunda7TransactionBoundariesTest {
         .toList();
     assertEquals(1, lines.size(), lines::toString);
     final var line = lines.getFirst();
-    assertTrue(line.contains("INFO"), line);
+    assertTrue(line.contains("DEBUG"), line);
     assertTrue(line.contains("'Process'"), line);
     assertTrue(line.contains(": asyncBefore of 'Decide', asyncBefore of 'Approve'."), line);
 

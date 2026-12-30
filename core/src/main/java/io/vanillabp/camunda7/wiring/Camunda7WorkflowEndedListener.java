@@ -8,8 +8,12 @@ import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.vanillabp.integration.adapter.spi.observability.DeliveryLogContext;
 import io.vanillabp.integration.adapter.spi.workflowend.WorkflowEndedContext;
 import io.vanillabp.integration.adapter.spi.workflowend.WorkflowEndedInvoker;
+import io.vanillabp.integration.spi.observability.BpmsStep;
+import io.vanillabp.integration.spi.observability.DebugTrail;
+import io.vanillabp.integration.spi.observability.LogContext;
 import io.vanillabp.spi.service.WorkflowEnd;
 
 /**
@@ -97,55 +101,71 @@ public class Camunda7WorkflowEndedListener implements ExecutionListener {
         : null;
     final var processVersion = taskRegistry.versionOfDefinition(execution.getProcessDefinitionId());
 
-    workflowEndedInvoker
-        .workflowEnded(
-            workflowModuleId,
-            bpmnProcessId,
-            new WorkflowEndedContext() {
+    final var end = new WorkflowEndedContext() {
 
-              @Override
-              public String getAdapterId() {
-                return taskRegistry.getAdapterId();
-              }
+      @Override
+      public String getAdapterId() {
+        return taskRegistry.getAdapterId();
+      }
 
-              @Override
-              public String getWorkflowAggregateId() {
-                return businessKey;
-              }
+      @Override
+      public String getWorkflowAggregateId() {
+        return businessKey;
+      }
 
-              @Override
-              public WorkflowEnd.Kind getKind() {
-                return kind;
-              }
+      @Override
+      public WorkflowEnd.Kind getKind() {
+        return kind;
+      }
 
-              @Override
-              public Instant getEndTime() {
-                // the engine does not hand the listener an end time. This is the
-                // moment the instance ends, because it is the same transaction
-                return Instant.now();
-              }
+      @Override
+      public Instant getEndTime() {
+        // the engine does not hand the listener an end time. This is the
+        // moment the instance ends, because it is the same transaction
+        return Instant.now();
+      }
 
-              @Override
-              public String getEndEventId() {
-                return endEventId;
-              }
+      @Override
+      public String getEndEventId() {
+        return endEventId;
+      }
 
-              @Override
-              public String getProcessVersion() {
-                return processVersion;
-              }
+      @Override
+      public String getProcessVersion() {
+        return processVersion;
+      }
 
-              @Override
-              public boolean runInCurrentTransaction() {
-                // an embedded engine. The notification belongs into the transaction
-                // which ends the workflow. An engine on a datasource of its own ends it
-                // where the application's persistence cannot join. So VanillaBP opens
-                // its own transaction, and the notification is at-least-once like every
-                // other delivery of that mode
-                return !taskRegistry.engineRunsOnItsOwnDataSource();
-              }
+      @Override
+      public boolean runInCurrentTransaction() {
+        // an embedded engine. The notification belongs into the transaction
+        // which ends the workflow. An engine on a datasource of its own ends it
+        // where the application's persistence cannot join. So VanillaBP opens
+        // its own transaction, and the notification is at-least-once like every
+        // other delivery of that mode
+        return !taskRegistry.engineRunsOnItsOwnDataSource();
+      }
 
-            });
+    };
+    // the context object names no workflow on purpose. With an id the core would work out which
+    // open tasks are canceled, and this engine reports each of them itself. The log may name it
+    try (var logContext = DeliveryLogContext
+        .ofEnd(workflowModuleId, bpmnProcessId, end)
+        .with(LogContext.WORKFLOW_ID, execution.getProcessInstanceId())) {
+      DebugTrail
+          .step(
+              BpmsStep.RECEIVED_FROM_BPMS,
+              kind == WorkflowEnd.Kind.COMPLETED
+                  ? "the end of the workflow at '{}'"
+                  : "the end of the workflow, which was canceled",
+              endEventId);
+      try {
+        workflowEndedInvoker.workflowEnded(workflowModuleId, bpmnProcessId, end);
+      } catch (final RuntimeException e) {
+        Camunda7DeliveringJob.handBackTheFailure(e);
+        throw e;
+      }
+      DebugTrail.step(BpmsStep.HANDED_BACK_TO_BPMS, "the end is processed");
+    }
 
   }
 

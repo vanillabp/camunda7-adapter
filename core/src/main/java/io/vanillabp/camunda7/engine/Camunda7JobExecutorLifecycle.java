@@ -80,7 +80,7 @@ public class Camunda7JobExecutorLifecycle implements Camunda7WorkflowProcessingL
 
     startedWorkflowModules.remove(workflowModuleId);
     if (startedWorkflowModules.isEmpty() && jobExecutor.isActive()) {
-      log.info("Camunda7[{}]: stopping the job executor (last workflow module stopped)", adapterId);
+      log.debug("Camunda7[{}]: stopping the job executor (last workflow module stopped)", adapterId);
       jobExecutor.shutdown();
     }
 
