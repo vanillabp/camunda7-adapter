@@ -43,8 +43,8 @@ import org.camunda.bpm.engine.impl.pvm.runtime.operation.PvmAtomicOperation;
  * handler which waits, and a subprocess or a call activity as a handler, start as before. The
  * service tasks inside of them have a job each anyway.
  * <p>
- * Why it is done, what it changes, and what it says about the order of the handlers, is in
- * {@code DECISIONS.pending/a-compensation-handler-runs-in-its-own-transaction.md}.
+ * Why it is done, what it changes, and what it says about the order of the handlers, is
+ * decision 77 in the repository's DECISIONS.md.
  */
 public final class Camunda7CompensationHandlerJobs {
 

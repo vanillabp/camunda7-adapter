@@ -1961,7 +1961,7 @@ Nothing of this is written into the deployment. So it holds for every version of
 engine has, and for workflows which already run.
 
 The order of the handlers is not promised. The jobs are written in the reverse order of the work, and
-usually they run in it. [The decision](./DECISIONS.pending/a-compensation-handler-runs-in-its-own-transaction.md)
+usually they run in it. [Decision 77](./DECISIONS.md#77-a-compensation-handler-runs-in-its-own-transaction)
 says why there is no more than that, what was measured, and what happens if you go back to an older
 version of the adapter while a handler waits.
 
