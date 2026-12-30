@@ -2405,6 +2405,48 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
   }
 
   /**
+   * Names each pair of processes which use one element id for a multi-instance element while the
+   * first one calls the second one. A method cannot ask for the iteration of the caller there.
+   * <p>
+   * It is a warning, not a refusal. Such a model runs, and most methods want the iteration they
+   * get. But a method which means the other one gets a wrong index, and nothing else would say
+   * so.
+   *
+   * @param workflowModuleId The workflow module ID
+   * @param context Holds the models of the workflow module, as they are deployed
+   */
+  private void warnAboutHiddenIterations(
+      final String workflowModuleId,
+      final Camunda7ProcessingContext context) {
+
+    Camunda7HiddenIterations
+        .of(context.getResourcesByFilename().values())
+        .forEach(hidden -> {
+          final var callingProcessId = plainIdentifier(workflowModuleId, hidden.callingProcessId());
+          final var calledProcessId = plainIdentifier(workflowModuleId, hidden.calledProcessId());
+          log.warn(
+              """
+                  Camunda7[{}]: the BPMN processes '{}' and '{}' (workflow module '{}') both have a \
+                  multi-instance element with the id '{}', and '{}' calls '{}', directly or through \
+                  another process. A @WorkflowTask method asks for an iteration by this id \
+                  (@MultiInstanceElement, @MultiInstanceIndex, @MultiInstanceTotal). In a task inside of \
+                  that element of '{}' it gets the iteration of '{}'. The one of '{}' cannot be reached \
+                  there. If a method needs it, give the element in one of the two processes another id.""",
+              adapterId,
+              callingProcessId,
+              calledProcessId,
+              workflowModuleId,
+              String.join("', '", hidden.elementIds()),
+              callingProcessId,
+              calledProcessId,
+              calledProcessId,
+              calledProcessId,
+              callingProcessId);
+        });
+
+  }
+
+  /**
    * Says where a call activity of this model calls a process of ANOTHER workflow module. It
    * also says what that costs a BPMN error on its way back.
    * <p>
@@ -3043,6 +3085,8 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
               .toList());
     }
     refuseModelsNamingABeanOutOfReach(workflowModuleId, bpmsProcessingContext);
+    // the caller and the process it calls are often two files, so every file has to be there
+    warnAboutHiddenIterations(workflowModuleId, bpmsProcessingContext);
     var deploymentBuilder = repositoryService
         .createDeployment()
         .name(workflowModuleId)

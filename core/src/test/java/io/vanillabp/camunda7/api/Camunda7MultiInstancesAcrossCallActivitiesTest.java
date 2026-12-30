@@ -285,4 +285,31 @@ public class Camunda7MultiInstancesAcrossCallActivitiesTest {
 
   }
 
+  @Test
+  @DisplayName("Where caller and called process use one element id, a task gets the iteration closest to it")
+  public void theInnerIterationWinsWhereBothProcessesUseOneId() {
+
+    final var items = List.of("screws", "nails", "bolts");
+    try (var engine = AnEngineRunningCalledProcesses
+        .started(
+            "mi-same-id",
+            "SameIdCaller",
+            Map.of("batches", AnEngineRunningCalledProcesses.BATCHES, "items", items))) {
+
+      // outside of the round of the called process there is only the one of the caller
+      final var outsideTheInnerRound = Camunda7MultiInstances
+          .of(engine.processEngine(), engine.executionWaitingAt("PlanRounds"));
+      assertEquals(Map.of("round", new MultiInstanceValue("morning", 0, 2)), outsideTheInnerRound);
+
+      // the second round of the called process, while the caller is still in its first one
+      engine.complete("PlanRounds");
+      engine.complete("ApproveInRound");
+      final var inTheInnerRound = Camunda7MultiInstances
+          .of(engine.processEngine(), engine.executionWaitingAt("ApproveInRound"));
+      assertEquals(Map.of("round", new MultiInstanceValue("nails", 1, 3)), inTheInnerRound);
+
+    }
+
+  }
+
 }

@@ -676,6 +676,13 @@ apart (`Camunda7DeploymentSource`). For a model of version 1 the walk asks the c
 expression. The answer is kept per deployment. `Camunda7UpgradeFromVersionOneIT` holds it. Decision
 22 says so in its addendum.
 
+An element id is unique in one process, but not over a call activity. So the walk keeps the levels
+by process instance and element. Where the caller and the called process use one id, the map holds
+the level closest to the task, and the one of the caller is hidden. The start warns once per pair
+of processes (`Camunda7HiddenIterations`).
+[The decision](./DECISIONS.pending/one-element-id-in-caller-and-called-process.md) says why it is a
+warning and when it says nothing.
+
 Both contexts of this adapter answer the walk: the one of a service-like task and the one of a
 user task. A user task is notified from a task listener. The engine hands that listener a
 `DelegateTask`, not an execution. So the levels were missing there, while every other kind of

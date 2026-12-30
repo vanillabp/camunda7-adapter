@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+    id="Definitions_MiSameIdCaller" targetNamespace="http://vanillabp.io/test">
+
+  <!-- its multi-instance element 'round' has the same id as the one in the process it calls.
+       An id is unique in one file only, so nothing refuses the two -->
+  <bpmn:process id="SameIdCaller" isExecutable="true">
+    <bpmn:startEvent id="SameIdCallerStart" />
+    <bpmn:sequenceFlow id="SameIdCallerStartFlow" sourceRef="SameIdCallerStart" targetRef="round" />
+    <bpmn:subProcess id="round">
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" camunda:collection="batches" camunda:elementVariable="batch" />
+      <bpmn:startEvent id="roundStart" />
+      <bpmn:sequenceFlow id="roundStartFlow" sourceRef="roundStart" targetRef="HandleRound" />
+      <bpmn:callActivity id="HandleRound" calledElement="SameIdCalled">
+        <bpmn:extensionElements>
+          <camunda:in source="items" target="items" />
+        </bpmn:extensionElements>
+      </bpmn:callActivity>
+      <bpmn:sequenceFlow id="HandleRoundFlow" sourceRef="HandleRound" targetRef="roundEnd" />
+      <bpmn:endEvent id="roundEnd" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="roundFlow" sourceRef="round" targetRef="SameIdCallerEnd" />
+    <bpmn:endEvent id="SameIdCallerEnd" />
+  </bpmn:process>
+
+</bpmn:definitions>

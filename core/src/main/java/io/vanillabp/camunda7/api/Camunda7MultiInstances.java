@@ -44,6 +44,11 @@ import io.vanillabp.integration.adapter.spi.workflowtask.MultiInstanceValue;
  * process with an aggregate of its own is a business case of its own. It hears nothing about
  * the iteration which called it.
  * <p>
+ * An element id is unique in one process, but not over a call activity. Where a caller and the
+ * called process both have a multi-instance element with the same id, the map holds the
+ * iteration closest to the task. The one of the caller is not in it. This is also so for a
+ * process which calls itself. The deployment names every pair of processes where this can happen.
+ * <p>
  * A call activity which names the process to call in an expression carries no such answer.
  * The model does not say which process will be called. So the core is asked while the
  * workflow runs, and that needs the registry of this engine. The overloads which take a
@@ -185,21 +190,33 @@ public final class Camunda7MultiInstances {
       final DelegateExecution execution,
       final Camunda7TaskRegistry taskRegistry) {
 
-    // the walk collects innermost first, but the promise above is outermost first
-    final var innermostFirst = new LinkedHashMap<String, MultiInstanceValue>();
+    // the walk collects innermost first, but the promise above is outermost first. The levels
+    // are kept by process instance and element here. The caller's levels must not get mixed up
+    // with those of the called process, which may use the same element id
+    final var innermostFirst = new LinkedHashMap<Level, MultiInstanceValue>();
     var current = execution;
     while (current != null) {
       // the model is taken for EVERY execution, because the walk leaves the process it
       // started in. An execution of the calling process must be looked up in the calling
       // model. Looking it up in the model of the called process loses the level. This walk
       // had that defect from version 1 on
+      final var processInstanceId = current.getProcessInstanceId();
       multiInstanceOf(modelOf(current), current)
-          .ifPresent(scope -> innermostFirst.put(scope.elementId(), scope.value()));
+          .ifPresent(scope -> innermostFirst
+              .put(new Level(processInstanceId, scope.elementId()), scope.value()));
       current = nextOf(current, taskRegistry);
     }
 
+    // a method names an iteration by the element id alone. So one level per id is left, and it
+    // is the one closest to the task. It also takes its own place in the order, not the place of
+    // the level it hides
+    final var closestToTheTask = new LinkedHashMap<String, MultiInstanceValue>();
+    innermostFirst
+        .forEach((
+            level,
+            iteration) -> closestToTheTask.putIfAbsent(level.elementId(), iteration));
     final var outermostFirst = new LinkedHashMap<String, MultiInstanceValue>();
-    outermostFirst.putAll(innermostFirst.reversed());
+    outermostFirst.putAll(closestToTheTask.reversed());
     return java.util.Collections.unmodifiableMap(outermostFirst);
 
   }
@@ -276,6 +293,14 @@ public final class Camunda7MultiInstances {
         ? null
         : element.getModelInstance();
 
+  }
+
+  /**
+   * What tells two levels apart: the process instance and the element in it.
+   */
+  private record Level(
+                       String processInstanceId,
+                       String elementId) {
   }
 
   /**
