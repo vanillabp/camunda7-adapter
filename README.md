@@ -676,6 +676,13 @@ apart (`Camunda7DeploymentSource`). For a model of version 1 the walk asks the c
 expression. The answer is kept per deployment. `Camunda7UpgradeFromVersionOneIT` holds it. Decision
 22 says so in its addendum.
 
+An element id is unique in one process, but not over a call activity. So the walk keeps the levels
+by process instance and element. Where the caller and the called process use one id, the map holds
+the level closest to the task, and the one of the caller is hidden. The start warns once per pair
+of processes (`Camunda7HiddenIterations`).
+[The decision](./DECISIONS.pending/one-element-id-in-caller-and-called-process.md) says why it is a
+warning and when it says nothing.
+
 Both contexts of this adapter answer the walk: the one of a service-like task and the one of a
 user task. A user task is notified from a task listener. The engine hands that listener a
 `DelegateTask`, not an execution. So the levels were missing there, while every other kind of
@@ -794,6 +801,8 @@ and the boundaries are those of version 1:
 - Service, send, business rule and script tasks get both flags. So does a message throw or message
   end event which has an implementation, because it runs code of the application as well.
   See [Events which throw a message](#events-which-throw-a-message).
+  This also holds for a compensation handler, see
+  [A compensation handler runs in a transaction of its own](#a-compensation-handler-runs-in-a-transaction-of-its-own).
 - User and receive tasks get `asyncAfter`.
 - Start events, catch events, boundary events, gateways, plain and manual tasks, subprocesses and
   call activities get none, and a flag of the model is taken away. There are two exceptions. The
@@ -1931,38 +1940,35 @@ handler. From that event on, the workflow holds a token per handler. A reader ha
 event starts which handlers, not a flat list of ids. A throw event which undoes a single
 activity is left out.
 
-This engine starts the handlers one after the other, not side by side. This was
-measured before the message was written. `Camunda7CompensationTokensTest` runs a real engine and
-records three things. Both compensating executions exist while only one handler is inside its
-delegate. The `asyncBefore` which this adapter sets on every service task never turns a handler
-into a job. And the order in which the handlers run is not stable. Why the report is made anyway
-is in
+The handlers run one after the other, not side by side. Their jobs exclude each other, like all jobs
+of one workflow. Still, the execution of each handler exists from the moment the throw event runs,
+and a handler which waits keeps its token. Why the report is made anyway is in
 [decision 29](./DECISIONS.md#29-compensation-is-reported-although-this-engine-starts-the-handlers-one-after-the-other).
 A version the engine still holds carries its compensation as plain element ids
 among the others. The shaped message belongs to the model which somebody can still redraw.
 
-### A compensation runs in one transaction
+### A compensation handler runs in a transaction of its own
 
-The same measurement answers a second question, and the answer is a warning of its own. Here every
-service-like task of a model gets `asyncBefore`, and so a job and a transaction of its
-own. A compensation handler is the one place where the engine does not follow. It starts the
-handler outside the normal flow, where no job is created. So all the handlers of a throw event
-run in the transaction of that event.
+Every service-like task of a model gets `asyncBefore`, and so a job and a transaction of its own. The
+engine does not read this flag at a compensation handler. It starts the handler with an operation
+which never asks for it. Left alone, all handlers of a throw event run in the transaction of that
+event. One which fails sends the others back to work.
 
-This was measured on 2026-10-01 against the pinned engine 7.24.0, with a throw event which
-compensates two finished service tasks. Both handlers ran in the same command context, the
-engine's own unit of work, and one commit covered both. The two activities they compensated each
-ran in their own transaction. So the flags do work where the engine makes a job of an activity.
-And when one handler threw, the other one had to run again. The engine rolled back the whole
-compensation, took one retry off the single job, and ran both handlers again on the next attempt.
+`Camunda7CompensationHandlerJobs` makes the flag count there. It replaces two parts of the engine
+through its configuration. The event handler for compensation writes the job. The job handler for
+asynchronous continuations starts the compensation handler the way the engine does it without a job.
+Nothing of this is written into the deployment. So it holds for every version of a process the
+engine has, and for workflows which already run.
 
-So the deployment warns once per compensation throw event and names the event and the handlers it
-starts. It asks for handlers which may run twice. And it asks to keep work the engine cannot roll
-back out of them. It is a warning, not a refusal: the model is correct, and no flag of this adapter
-changes what the engine does. `Camunda7CompensationTransactionReportTest` tests the message,
-`Camunda7CompensationTokensTest` the measurement. The
-[Deviations page](https://github.com/vanillabp/camunda7-adapter/wiki/Deviations#a-compensation-runs-in-one-transaction)
-lists it among the gaps.
+The order of the handlers is not promised. The jobs are written in the reverse order of the work, and
+usually they run in it. [Decision 77](./DECISIONS.md#77-a-compensation-handler-runs-in-its-own-transaction)
+says why there is no more than that, what was measured, and what happens if you go back to an older
+version of the adapter while a handler waits.
+
+`Camunda7CompensationTokensTest` shows what the engine does on its own.
+`Camunda7CompensationHandlerJobsTest` holds what the adapter makes of it: the transactions, a failing
+handler, the history, a deleted workflow and a BPMN error. `Camunda7CompensationIT` and, on Quarkus,
+`Camunda7WorkflowLifecycleTest` run a compensation in an application.
 
 ### A process id which is only declared
 

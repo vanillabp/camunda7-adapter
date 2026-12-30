@@ -41,7 +41,9 @@ final class AnEngineRunningCalledProcesses implements AutoCloseable {
   static final List<String> ITEMS = List.of("screws", "nails");
 
   private static final List<String> MODELS = List
-      .of("api/mi-callers.bpmn", "api/mi-outer-caller.bpmn", "api/mi-called.bpmn");
+      .of(
+          "api/mi-callers.bpmn", "api/mi-outer-caller.bpmn", "api/mi-called.bpmn", "api/mi-same-id-caller.bpmn",
+          "api/mi-same-id-called.bpmn");
 
   /**
    * What the core answers about these models. Every process of this workflow module
@@ -188,6 +190,24 @@ final class AnEngineRunningCalledProcesses implements AutoCloseable {
         .activityId(activityId)
         .singleResult()
         .getId();
+
+  }
+
+  /**
+   * @param taskId The BPMN id of the user task whose one waiting instance is completed
+   */
+  void complete(
+      final String taskId) {
+
+    processEngine
+        .getTaskService()
+        .complete(
+            processEngine
+                .getTaskService()
+                .createTaskQuery()
+                .taskDefinitionKey(taskId)
+                .singleResult()
+                .getId());
 
   }
 

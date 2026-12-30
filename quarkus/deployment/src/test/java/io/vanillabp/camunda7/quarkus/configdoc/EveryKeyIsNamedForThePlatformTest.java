@@ -34,6 +34,8 @@ public class EveryKeyIsNamedForThePlatformTest {
         .keySet()
         .stream()
         .filter(key -> key.contains(".adapters.*."))
+        // SmallRye names a list a second time, with the index of its elements
+        .map(key -> key.replace("[*]", ""))
         .collect(Collectors.toCollection(TreeSet::new));
     // one of each end, so a list which stops too early cannot pass
     Assertions.assertTrue(mapped.contains("vanillabp.adapters.*.engine-plugins.*.properties.*"), mapped::toString);

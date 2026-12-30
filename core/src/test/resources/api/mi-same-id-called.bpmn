@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+    id="Definitions_MiSameIdCalled" targetNamespace="http://vanillabp.io/test">
+
+  <!-- one task before the own round of this process and one in it -->
+  <bpmn:process id="SameIdCalled" isExecutable="true">
+    <bpmn:startEvent id="SameIdCalledStart" />
+    <bpmn:sequenceFlow id="SameIdCalledStartFlow" sourceRef="SameIdCalledStart" targetRef="PlanRounds" />
+    <bpmn:userTask id="PlanRounds" />
+    <bpmn:sequenceFlow id="PlanRoundsFlow" sourceRef="PlanRounds" targetRef="round" />
+    <bpmn:subProcess id="round">
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" camunda:collection="items" camunda:elementVariable="item" />
+      <bpmn:startEvent id="roundStart" />
+      <bpmn:sequenceFlow id="roundStartFlow" sourceRef="roundStart" targetRef="ApproveInRound" />
+      <bpmn:userTask id="ApproveInRound" />
+      <bpmn:sequenceFlow id="ApproveInRoundFlow" sourceRef="ApproveInRound" targetRef="roundEnd" />
+      <bpmn:endEvent id="roundEnd" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="roundFlow" sourceRef="round" targetRef="SameIdCalledEnd" />
+    <bpmn:endEvent id="SameIdCalledEnd" />
+  </bpmn:process>
+
+</bpmn:definitions>

@@ -13,9 +13,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
- * What Camunda 7 really does with two compensation handlers of one workflow. The startup
- * warning about two writers on one workflow aggregate says what an engine can do. So what
- * this engine does had to be measured, not assumed.
+ * What Camunda 7 does with two compensation handlers of one workflow when nobody changes the
+ * engine. This adapter replaces two parts of the engine, so that each handler gets a transaction
+ * of its own. This test shows why it has to. If a new version of the engine turns this test
+ * red, look whether the two parts are still needed. What the adapter makes of it is in
+ * {@code Camunda7CompensationHandlerJobsTest}.
  * <p>
  * Measured on 2026-09-27 against the embedded engine of Camunda 7.24, on H2, with the model
  * of <code>api/compensation-facts.bpmn</code>. A throw event which compensates two finished
@@ -30,20 +32,18 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
  * orders within an hour. That is exactly why VanillaBP promises nothing about the order of
  * compensation.
  * <p>
- * That holds for the model as a modeller writes it AND for the model as this adapter deploys
- * it. The adapter sets <code>asyncBefore</code> on every service task, so the handlers carry
+ * That holds for the model as a modeller writes it AND for the model with the flags of this
+ * adapter. The adapter sets <code>asyncBefore</code> on every service task, so the handlers carry
  * the flag too. The engine ignores it. It starts a compensation handler outside the normal
  * flow, where no job is created. One job exists at a time. With the job executor running,
  * both handlers ran on one thread.
  * <p>
  * Which transaction they share was read on 2026-10-01, against the same pinned engine 7.24.0.
- * The deployment says something about this transaction, and such a sentence has to be
- * measured. Both handlers ran in the same command context, the engine's own unit of work. ONE
+ * Both handlers ran in the same command context, the engine's own unit of work. ONE
  * commit covered the two of them. The two activities they compensated ran in a transaction
  * each. So a handler which throws takes the other one with it. The engine rolls the whole
  * compensation back, counts one retry off the single job and runs both handlers again on the
- * next attempt. The warning of {@code Camunda7CompensationTransactionReportTest} asks a
- * reader to plan for that.
+ * next attempt.
  * <p>
  * The decision this test belongs to says why the adapter still reports compensation to the
  * core. The check asks whether the process can hold more than one token. Both compensating
@@ -104,11 +104,11 @@ public class Camunda7CompensationTokensTest {
   }
 
   @Test
-  @DisplayName("The asyncBefore this adapter sets does not turn a handler into a job")
+  @DisplayName("The engine makes no job of a handler, although it has asyncBefore")
   public void aCompensationHandlerIsNoJobOfItsOwn() {
 
     CompensationRecorder.reset();
-    try (var engine = AnEngineRunningCompensation.asThisAdapterDeploysIt("compensation-async", false)) {
+    try (var engine = AnEngineRunningCompensation.withTheFlagsOfThisAdapter("compensation-async", false)) {
 
       assertTrue(engine.asyncBeforeOf(FIRST_COMPENSATED), "the parse listener set the flag");
       assertTrue(engine.asyncBeforeOf(SECOND_COMPENSATED), "the parse listener set the flag");
@@ -142,7 +142,7 @@ public class Camunda7CompensationTokensTest {
   public void theJobExecutorRunsBothHandlersOnOneThread() throws Exception {
 
     CompensationRecorder.reset();
-    try (var engine = AnEngineRunningCompensation.asThisAdapterDeploysIt("compensation-executor", true)) {
+    try (var engine = AnEngineRunningCompensation.withTheFlagsOfThisAdapter("compensation-executor", true)) {
 
       engine.start();
       for (var waited = 0; (waited < 30000) && (engine.runningWorkflows() > 0); waited += 200) {
@@ -164,7 +164,7 @@ public class Camunda7CompensationTokensTest {
   public void bothHandlersShareOneTransaction() {
 
     CompensationRecorder.reset();
-    try (var engine = AnEngineRunningCompensation.asThisAdapterDeploysIt("compensation-tx", false)) {
+    try (var engine = AnEngineRunningCompensation.withTheFlagsOfThisAdapter("compensation-tx", false)) {
 
       engine.start();
       for (var round = 0; round < 20; round++) {
@@ -204,7 +204,7 @@ public class Camunda7CompensationTokensTest {
 
     CompensationRecorder.reset();
     CompensationRecorder.makeTheHandlerEnteredSecondFailOnce();
-    try (var engine = AnEngineRunningCompensation.asThisAdapterDeploysIt("compensation-retry", false)) {
+    try (var engine = AnEngineRunningCompensation.withTheFlagsOfThisAdapter("compensation-retry", false)) {
 
       engine.start();
       var failures = 0;

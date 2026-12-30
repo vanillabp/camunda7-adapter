@@ -389,6 +389,8 @@ public class Camunda7EngineHolder implements Camunda7WorkflowProcessingLifecycle
               processDefinitionKey) -> workflowEndedHandlerExists(tenantId, processDefinitionKey));
     }
     configuration.setCustomPreBPMNParseListeners(new java.util.ArrayList<>(java.util.List.of(parseListener)));
+    // the flags which the parse listener sets on a compensation handler count only with this
+    io.vanillabp.camunda7.wiring.Camunda7CompensationHandlerJobs.applyTo(configuration, taskRegistry);
     configuration.setProcessEngineName("vanillabp-camunda7-%s".formatted(adapterId));
     configuration.setDataSource(dataSource);
     configuration.setTransactionManager(transactionManager);

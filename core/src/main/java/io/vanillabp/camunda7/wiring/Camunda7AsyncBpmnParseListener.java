@@ -31,6 +31,10 @@ import org.camunda.bpm.engine.impl.util.xml.Element;
  * <strong>As modelled</strong> stay the throw and end events without an implementation, and the
  * body of a multi-instance activity. Version 1 left them alone as well.
  * <p>
+ * <strong>A compensation handler</strong> gets the flags of its kind like any other element. The
+ * engine does not read them there by itself. {@link Camunda7CompensationHandlerJobs} makes it do
+ * so.
+ * <p>
  * The table with every element, and the places which differ from version 1, are in
  * {@code DECISIONS.pending/transaction-boundaries-of-version-1.md}.
  * <p>

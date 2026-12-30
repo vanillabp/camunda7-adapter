@@ -295,7 +295,8 @@ public class Camunda7AdapterSettingsGuardTest {
         List
             .of(
                 "classLoader", "processEngineName", "transactionsExternallyManaged", "customPreBPMNParseListeners",
-                "customPostBPMNParseListeners", "expressionManager", "historyEventHandler",
+                "customPostBPMNParseListeners", "customEventHandlers", "customJobHandlers", "expressionManager",
+                "historyEventHandler",
                 "customPostCommandInterceptorsTxRequired", "customPostCommandInterceptorsTxRequiresNew", "jobExecutor",
                 "jobExecutorActivate", "jobExecutorDeploymentAware", "transactionManager"),
         Camunda7AdapterSettingsGuard

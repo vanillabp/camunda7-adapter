@@ -140,6 +140,13 @@ settings:
           when the engine is built. The command interceptors wake that job executor after a commit,
           see 'sleep-until-something-is-due'. The thread pool of the job executor and how it fetches
           jobs have keys below 'vanillabp.adapters.<id>.job-executor', see decision 71.
+      - names:
+          - customEventHandlers
+          - customJobHandlers
+        reason: >-
+          The adapter replaces the event handler for compensation and the job handler for asynchronous
+          continuations. Together they give each compensation handler a job, and so a transaction of
+          its own. A plugin may add handlers to both lists.
       - names: [jobExecutorDeploymentAware]
         reason: >-
           Always true, as recommended for version 1. The job executor fetches only the jobs of the
@@ -228,7 +235,6 @@ settings:
       - names:
           - builtinExceptionCodeProvider
           - customBatchJobHandlers
-          - customEventHandlers
           - customExceptionCodeProvider
           - customFormEngines
           - customFormFieldValidators
@@ -236,7 +242,6 @@ settings:
           - customHistoryEventHandlers
           - customHistoryLevels
           - customIncidentHandlers
-          - customJobHandlers
           - customPasswordChecker
           - customPostCmmnTransformListeners
           - customPostDeployers

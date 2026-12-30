@@ -89,7 +89,7 @@ decision.
 - **Call activities.** The start event of a called process has no flag, as in version 1.
 - **Scaling to zero** (decision 18, and the queries in the wiki). The new jobs are due at once, as
   those of the service tasks. A command which writes one wakes the job executor.
-- **Compensation** (decision 35). The flags stay on the handlers and still do nothing there.
+- **Compensation** (decision 77). The flags stay on the handlers and count there.
 - **A process nobody claims** (decision 43) stays as modelled.
 - **An event which throws a message needs a sequence flow with an id.** The engine refuses
   `asyncAfter` without one. Every modeler writes that id, and version 1 had the same limit.

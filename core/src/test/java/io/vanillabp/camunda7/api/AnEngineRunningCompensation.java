@@ -19,8 +19,8 @@ import io.vanillabp.camunda7.wiring.Camunda7UserTaskEventListener;
  * <p>
  * Only a running engine shows whether two compensation handlers of one workflow run at the
  * same time. There are two answers. One is for the model as a modeller writes it. The other
- * is for the model as this adapter deploys it. The adapter makes every service task an
- * asynchronous, exclusive job.
+ * is for the model with the flags which this adapter sets. The flags make every service task an
+ * asynchronous, exclusive job. The engine has nothing else of the adapter here.
  */
 final class AnEngineRunningCompensation implements AutoCloseable {
 
@@ -30,7 +30,7 @@ final class AnEngineRunningCompensation implements AutoCloseable {
 
   private AnEngineRunningCompensation(
       final String databaseName,
-      final boolean asThisAdapterDeploysIt,
+      final boolean withTheFlagsOfThisAdapter,
       final boolean withTheJobExecutor) {
 
     final var dataSource = new JdbcDataSource();
@@ -41,9 +41,9 @@ final class AnEngineRunningCompensation implements AutoCloseable {
     configuration.setJobExecutorActivate(withTheJobExecutor);
     configuration.setProcessEngineName(databaseName);
     configuration.setHistoryTimeToLive("P1D");
-    if (asThisAdapterDeploysIt) {
-      // the adapter's own parse listener. So the measurement is about what a VanillaBP
-      // application really runs, not about a model written for the test. The process is
+    if (withTheFlagsOfThisAdapter) {
+      // the adapter's own parse listener, so the flags are the ones of a VanillaBP application.
+      // What makes the engine read them at a compensation handler is left out. The process is
       // registered the way the adapter registers a process it deployed. The listener leaves
       // a process alone which this application did not deploy
       final var registry = new Camunda7TaskRegistry();
@@ -68,7 +68,7 @@ final class AnEngineRunningCompensation implements AutoCloseable {
 
   }
 
-  static AnEngineRunningCompensation asThisAdapterDeploysIt(
+  static AnEngineRunningCompensation withTheFlagsOfThisAdapter(
       final String databaseName,
       final boolean withTheJobExecutor) {
 
