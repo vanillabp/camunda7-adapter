@@ -112,7 +112,7 @@ models do that now.
 
 #### A flag of the model which does not count is named
 
-It is one INFO line per process, and it names each flag which was taken away. A modeler sets such a
+It is one DEBUG line per process, and it names each flag which was taken away. A modeler sets such a
 flag for a reason and would look for the missing job. It is not a warning: the model is right, and
 nobody has to do anything. The line comes from the parse listener, at the moment the flags are taken
 away. So it also comes for a version the engine still holds, once it is needed again. Decision 37

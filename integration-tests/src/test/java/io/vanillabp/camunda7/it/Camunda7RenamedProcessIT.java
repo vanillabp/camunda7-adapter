@@ -117,8 +117,8 @@ public class Camunda7RenamedProcessIT {
           () -> noWorkflowIsRunning(application),
           "the workflow of the old process id did not end after its open task was completed");
 
-      // and the start said so. A developer reads that before any of this happens, not
-      // afterwards.
+      // and the start said so, at DEBUG. A developer reads that before any of this happens,
+      // not afterwards.
       final var reported = output.getAll().substring(beforeTheBoot);
       assertTrue(
           reported.contains("declared BPMN process 'RenamedProcessOld'"),
@@ -180,6 +180,8 @@ public class Camunda7RenamedProcessIT {
 
     final var boot = new ArrayList<String>();
     boot.add(DATABASE);
+    // the line about the old id is one per process, so it is DEBUG
+    boot.add("--logging.level.io.vanillabp.camunda7.deployment=DEBUG");
     boot.add("--spring.profiles.active="
         + profile);
     // the second boot continues on the aggregate of the first boot. So the schema is kept,

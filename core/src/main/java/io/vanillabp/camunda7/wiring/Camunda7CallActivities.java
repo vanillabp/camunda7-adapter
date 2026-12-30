@@ -374,7 +374,9 @@ public final class Camunda7CallActivities {
    * <p>
    * On this engine the business key of a workflow is the id of its workflow aggregate. That holds
    * for a process which this application serves. The key of any other caller is somebody else's
-   * name for it, so no id is reported then.
+   * name for it, so no id is reported then. The workflow module of the caller is reported as well,
+   * because two modules may each have a process of the same id. A process which VanillaBP does not
+   * know has no module.
    *
    * @param callingExecution The execution of the call activity
    * @param taskRegistry What the engine's definition keys are looked up in
@@ -397,11 +399,12 @@ public final class Camunda7CallActivities {
     return taskRegistry
         .resolve(callingExecution.getTenantId(), definition.getKey())
         .map(caller -> new CallingWorkflow(
-            caller.bpmnProcessId(), servedByThisApplication.test(caller.workflowModuleId(), caller.bpmnProcessId())
-                ? callingExecution.getProcessBusinessKey()
-                : null))
+            caller.workflowModuleId(), caller
+                .bpmnProcessId(), servedByThisApplication.test(caller.workflowModuleId(), caller.bpmnProcessId())
+                    ? callingExecution.getProcessBusinessKey()
+                    : null))
         // a process of somebody else, which this application knows nothing about
-        .orElseGet(() -> new CallingWorkflow(definition.getKey(), null));
+        .orElseGet(() -> new CallingWorkflow(null, definition.getKey(), null));
 
   }
 

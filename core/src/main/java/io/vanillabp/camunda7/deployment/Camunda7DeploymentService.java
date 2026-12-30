@@ -1014,7 +1014,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
 
     wireBpmsInitiatedStarts(workflowModuleId, bpmnProcessId, scopedBpmnProcessId, model);
 
-    log.info(
+    log.debug(
         "Camunda7[{}]: wired {} task(s) of BPMN process '{}' (file '{}', workflow module '{}')",
         adapterId,
         connectables.size(),
@@ -2841,7 +2841,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
         .toList();
     if (!startsOfTheEngine.isEmpty()) {
       log
-          .info(
+          .debug(
               "Camunda7[{}]: BPMN process '{}' (workflow module '{}') is started by the BPMS itself: {}",
               adapterId,
               bpmnProcessId,
@@ -2896,7 +2896,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
           .orElse(null);
       if ((scopedMessageName == null) || scopedMessageName.contains("${") || scopedMessageName.contains("#{")) {
         log
-            .info(
+            .debug(
                 "Camunda7[{}]: message start event '{}' of BPMN process '{}' (workflow module '{}') has no "
                     + "message name this adapter can read, so the messages which start this process are not "
                     + "reported",
@@ -3192,7 +3192,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
         deployment.getId());
     if ((deployedDecisions != null) && !deployedDecisions.isEmpty()) {
       // the ids the ENGINE knows. A business rule task has to name these
-      log.info(
+      log.debug(
           "Camunda7[{}]: the decisions of workflow module '{}' are known to the engine as {}",
           adapterId,
           workflowModuleId,
@@ -3277,7 +3277,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
     // asynchronous continuations (async-before/after, timers) run on the engine's job
     // executor. It is only started at this point. The platform builds the engine with the
     // executor inactive
-    log.info(
+    log.debug(
         "Camunda7[{}]: starting workflow processing of module '{}'",
         adapterId,
         workflowModuleId);
@@ -3371,7 +3371,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
                 definitionId,
                 distinctConnectables));
     distinctConnectables.values().forEach(taskRegistry::register);
-    log.info(
+    log.debug(
         "Camunda7[{}]: wired {} task(s) of the {} version(s) the engine holds under the declared BPMN "
             + "process '{}' (workflow module '{}'), so the workflows still running on them keep being "
             + "served",
@@ -3484,7 +3484,7 @@ public class Camunda7DeploymentService implements AdapterDeploymentService<BpmnM
 
     // graceful shutdown (reverse start order). The executor stops once the LAST started
     // module stops (see Camunda7WorkflowProcessingLifecycle)
-    log.info(
+    log.debug(
         "Camunda7[{}]: stopping workflow processing of module '{}'",
         adapterId,
         workflowModuleId);

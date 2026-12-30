@@ -1,5 +1,8 @@
 package io.vanillabp.camunda7.wiring;
 
+import io.vanillabp.integration.spi.observability.BpmsStep;
+import io.vanillabp.integration.spi.observability.DebugTrail;
+
 /**
  * The engine job which is delivering right now, asked on the thread executing it.
  * <p>
@@ -26,14 +29,63 @@ final class Camunda7DeliveringJob {
    */
   static String idOnThisThread() {
 
+    final var job = onThisThread();
+    return job == null
+        ? null
+        : job.getId();
+
+  }
+
+  /**
+   * How a line of the trail names the job at hand.
+   *
+   * @return What to write
+   */
+  static String describe() {
+
+    final var jobId = idOnThisThread();
+    return jobId == null
+        ? "no job"
+        : "job '%s'".formatted(jobId);
+
+  }
+
+  /**
+   * Writes into the trail that a delivery failed and what that means for the engine. The
+   * attempts are read from the job in memory. What the engine makes of them is decided after the
+   * delivery, because the model may have a retry rule of its own.
+   *
+   * @param failure What the engine gets instead of an outcome
+   */
+  static void handBackTheFailure(
+      final RuntimeException failure) {
+
+    final var job = onThisThread();
+    if (job == null) {
+      DebugTrail
+          .step(
+              BpmsStep.HANDED_BACK_TO_BPMS,
+              "a failure with {}. No job runs, so whoever called the engine gets it",
+              failure.getClass().getName());
+      return;
+    }
+    DebugTrail
+        .step(
+            BpmsStep.HANDED_BACK_TO_BPMS,
+            "a failure with {}. Job '{}' had {} attempt(s) left with this one, and its retry rule says when the next one follows",
+            failure.getClass().getName(),
+            job.getId(),
+            job.getRetries());
+
+  }
+
+  private static org.camunda.bpm.engine.impl.persistence.entity.JobEntity onThisThread() {
+
     final var jobExecution = org.camunda.bpm.engine.impl.context.Context.getJobExecutorContext();
     if (jobExecution == null) {
       return null;
     }
-    final var job = jobExecution.getCurrentJob();
-    return job == null
-        ? null
-        : job.getId();
+    return jobExecution.getCurrentJob();
 
   }
 

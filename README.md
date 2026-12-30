@@ -810,7 +810,7 @@ and the boundaries are those of version 1:
   multi-instance body with an error boundary event gets `asyncAfter`.
 - Other throw and end events and the body of a multi-instance activity stay as modelled.
 
-One INFO line per process names the flags which were taken away.
+One DEBUG line per process names the flags which were taken away.
 [The decision](./DECISIONS.pending/transaction-boundaries-of-version-1.md) has the measured table
 and says where this differs from version 1. `Camunda7TransactionBoundariesTest` holds every row of
 it on a real engine.
@@ -1409,6 +1409,36 @@ of its own and is not suspended with its caller. A process definition suspended 
 holds all three paths on a real engine, and `Camunda7AwarenessTest#aSuspensionIsRepeated` the
 classification. The reasoning is in [decision 55](./DECISIONS.md#55-a-task-of-a-suspended-workflow-is-asked-about-before-the-engine-is-and-a-suspension-waits).
 
+## What the log says
+
+After the start this adapter writes nothing at INFO. What somebody has to act on is a WARN or an
+ERROR. The start writes a few lines at INFO: which database the engine runs on, what was applied to
+it, and what each workflow module deployed. A line per BPMN process or per task is DEBUG.
+
+With DEBUG on the logger `io.vanillabp.trail`, a reader follows one action step by step. The
+platform writes its own steps. This adapter writes the ones between VanillaBP and the engine:
+
+- `Camunda7EngineCall` writes `CALLING_BPMS`, and then `BPMS_ANSWERED` or `BPMS_REFUSED`, around
+  each question and each command. Several queries which answer one question are one call in the trail.
+- Each listener and `Camunda7WorkflowTaskBehavior` write `RECEIVED_FROM_BPMS` when the engine hands
+  something over, and `HANDED_BACK_TO_BPMS` when the adapter knows what it tells the engine. The
+  delivery has a logging context of its own.
+
+The engine runs in the thread of its caller, so these steps can stand inside each other. A start
+runs up to the first job. The engine tells the start listener about the new workflow before the
+command returns. So the steps of that delivery are between `CALLING_BPMS` and `BPMS_ANSWERED` of the
+start. When the delivery is over, the context of the start is back.
+
+A line holds ids and names. It never holds the value of a variable or of the workflow aggregate, or
+the message of an exception. Where DEBUG is off, nothing is asked of the engine for a line.
+
+Two kinds of reads are not in the trail. The job executor looks for the next due job, which belongs
+to no action. And while one of these steps runs, the adapter may read a definition or a model which
+the engine has in its cache.
+
+`Camunda7TrailIT` follows a start, a task, a correlation and a cancelation in both directions on
+Spring Boot, `Camunda7TrailTest` does it on Quarkus. Both check that nothing is louder than DEBUG.
+
 ## Decision tables
 
 The boot deploys the `.dmn` files of a workflow module in the SAME Camunda
@@ -1785,7 +1815,8 @@ key. If the instance already carries a key whose workflow aggregate exists, the 
 is already ours, and nothing is built. That is the application's own start. If it
 carries no key, somebody started it without going through VanillaBP. Then the application's
 `@WorkflowStartedByBpms` method builds the aggregate and names it. The adapter writes that
-name into the business key, and one INFO line says so. If it carries a key which no workflow
+name into the business key, and a step of the trail says so (see
+[What the log says](#what-the-log-says)). If it carries a key which no workflow
 aggregate has, the start is refused, because only VanillaBP names a workflow.
 
 A called process brings no key, and it is no foreign start. This engine hands a called
@@ -1817,7 +1848,7 @@ processes have a start event which the engine fires by itself: a timer, a signal
 Such a process ends the boot if it has no `@WorkflowStartedByBpms` method. A process with only
 plain or message start events needs none, until somebody starts it without going through
 VanillaBP. That start is refused, and its message names the method to write. At the start the
-adapter writes one INFO line per process, "is started by the BPMS itself", which names these three
+adapter writes one DEBUG line per process, "is started by the BPMS itself", which names these three
 kinds and nothing else ([decision 70](./DECISIONS.md#70-the-line-about-starts-of-the-bpms-names-the-start-events-the-engine-fires-by-itself-and-a-message-start-event-is-none-of-them)). `Camunda7StartsOfTheEngineReportTest` tests
 it. The reasoning is
 [decision 28](./DECISIONS.md#28-the-business-key-is-the-name-vanillabp-gave-the-workflow-and-only-that),

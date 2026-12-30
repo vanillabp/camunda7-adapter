@@ -10,6 +10,8 @@ import org.camunda.bpm.impl.juel.jakarta.el.ELResolver;
 
 import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskInvoker;
 import io.vanillabp.integration.adapter.spi.workflowtask.WorkflowTaskOutcome;
+import io.vanillabp.integration.spi.observability.BpmsStep;
+import io.vanillabp.integration.spi.observability.DebugTrail;
 
 /**
  * Resolves the top-level EL names of BPMN expressions against the WIRED TASKS of VanillaBP.
@@ -255,11 +257,28 @@ public class Camunda7TaskELResolver extends ELResolver {
     if (businessKey == null) {
       return null;
     }
+    // no logging context of its own. The question may come up while a task is delivered, and it
+    // names its workflow in the text
+    DebugTrail
+        .step(
+            BpmsStep.RECEIVED_FROM_BPMS,
+            "an expression of BPMN process '{}' asks for '{}', and workflow '{}' of aggregate '{}' has no such variable",
+            bpmnProcessId,
+            propertyName,
+            execution.getProcessInstanceId(),
+            businessKey);
     final var value = workflowTaskInvoker.resolveWorkflowAggregateProperty(
         workflowModuleId,
         bpmnProcessId,
         businessKey,
         propertyName);
+    DebugTrail
+        .step(
+            BpmsStep.HANDED_BACK_TO_BPMS,
+            value == null
+                ? "nothing, because the aggregate has no value for '{}' either"
+                : "the value of '{}', read from the aggregate",
+            propertyName);
     if (value == null) {
       return null;
     }
@@ -357,7 +376,7 @@ public class Camunda7TaskELResolver extends ELResolver {
     }
     usageReportedAtMillis = now;
     usageReportedAtCount = count;
-    log.info(
+    log.debug(
         """
             Camunda7[{}]: {}{} workflow(s) of workflow module '{}' were answered by the MIGRATION \
             FALLBACK since this application started - they carry no process variable for an \

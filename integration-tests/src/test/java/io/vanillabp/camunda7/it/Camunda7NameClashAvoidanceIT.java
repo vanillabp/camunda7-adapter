@@ -46,7 +46,9 @@ import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 @SpringBootTest(classes = TestApplication.class, properties = {
     // own database. Contexts are cached and live in parallel. A foreign engine and its job
     // executor on the same H2 database would compete for the jobs of this test.
-    "spring.datasource.url=jdbc:h2:mem:c7-prefix-it;DB_CLOSE_DELAY=-1", "vanillabp.adapters.c7.name-clash-avoidance=use-prefix"
+    "spring.datasource.url=jdbc:h2:mem:c7-prefix-it;DB_CLOSE_DELAY=-1", "vanillabp.adapters.c7.name-clash-avoidance=use-prefix",
+    // one test reads there what the engine is given
+    "logging.level.io.vanillabp.trail=DEBUG"
 })
 @ExtendWith(SuppressOutputExtension.class)
 @SuppressOutputExtension.SuppressBackgroundOutput
@@ -180,16 +182,15 @@ public class Camunda7NameClashAvoidanceIT {
         () -> output
             .getAll()
             .substring(alreadyLogged)
-            .contains("business key '%s'".formatted(aggregateId)),
+            .contains("(tenant '<none>') for aggregate '%s'".formatted(aggregateId)),
         "the start of the workflow of aggregate '%s' to be reported".formatted(aggregateId));
 
     final var reported = output.getAll().substring(alreadyLogged);
     assertTrue(
         reported
             .contains(
-                ("started workflow 'SyncProcess' of workflow module '%s' (deployed as '%sSyncProcess', "
-                    + "tenant '<none>', business key '%s')")
-                    .formatted(MODULE_ID, PREFIX, aggregateId)),
+                "start a workflow of the process '%sSyncProcess' (tenant '<none>') for aggregate '%s'"
+                    .formatted(PREFIX, aggregateId)),
         () -> "the start has to report the tenant the engine really got and the process id it was "
             + "really given: "
             + reported);

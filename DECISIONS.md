@@ -2790,7 +2790,7 @@ Decided by the maintainer on 2026-11-22, as the default answer of story 2189.
 
 #### What was wrong
 
-While it wires a process, the adapter writes one INFO line, "BPMN process '...' is started by the
+While it wires a process, the adapter writes one DEBUG line, "BPMN process '...' is started by the
 BPMS itself", followed by its start events. Since story 2187 the plain start event is left out of
 that line. A message start event was still named. So a process which the application starts by a
 message said in the log that the engine starts it on its own. The comment of the method said
@@ -2811,7 +2811,7 @@ The core still gets every start event, with its kind. Only the log line changes.
 
 A message which somebody correlates past VanillaBP, through the REST API for example, does start
 the process without the application. That start is refused, as decision 28 says, and its message
-names the method to write. The INFO line at the start is not the place to warn about it.
+names the method to write. This line is not the place to warn about it.
 
 #### Where it is referred to
 

@@ -475,7 +475,7 @@ public class Camunda7QuarkusEngineHolder implements Camunda7WorkflowProcessingLi
 
     jobExecutorLifecycle.shutdown();
     processEngine.close();
-    log.info("Camunda7[{}]: engine closed", adapterId);
+    log.debug("Camunda7[{}]: engine closed", adapterId);
 
   }
 
