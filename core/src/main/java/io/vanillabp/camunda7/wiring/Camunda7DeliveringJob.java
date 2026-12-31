@@ -11,7 +11,9 @@ import io.vanillabp.integration.spi.observability.DebugTrail;
  * moved the token to a user task. That job names the delivery. It keeps its ID while the
  * engine lowers its retries and hands the same work out again. The next activation of the
  * element gets a job of its own. That is exactly the contract of
- * {@link io.vanillabp.integration.adapter.spi.workflowtask.TaskInvocationContext#getDeliveryId()}.
+ * {@link io.vanillabp.integration.adapter.spi.workflowtask.TaskInvocationContext#getDeliveryId()}
+ * and of
+ * {@link io.vanillabp.integration.adapter.spi.workflowtask.TaskInvocationContext#getRepetitionId()}.
  * <p>
  * Where no job is running, nothing is named. An engine command which an application thread
  * drives creates and cancels tasks as well. A delivery there is covered by the caller's own

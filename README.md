@@ -1297,6 +1297,16 @@ test checks. It follows from two facts: a user task gets no job of its own, and 
 is generated while the task is created. A Camunda 7 which reused a task id across a
 rollback would prove it wrong.
 
+A third value tells a retry from the next round of a loop, for `IdempotentCalls` of the platform. It is
+the id of the job at hand, on every datasource and also for a user task (`getRepetitionId`). It switches
+on nothing, unlike a delivery identity. The core puts it into the key of a call, next to the element, the
+iteration and the task event. So one job which creates two user tasks may name both.
+
+There is none where no job runs. That is a user task which is created or canceled while the application's
+own thread drives the engine. If a call is skipped there, the core warns. And one job may reach the same
+element twice, when two tokens arrive at one user task. Nothing tells these two apart.
+`Camunda7RepeatedCallsIT` holds a loop and a retry, for a service task and for a user task.
+
 ## Outbound operations: one handler per operation
 
 Everything this adapter sends to the engine is a `PhaseOperationHandler`. There is one per
