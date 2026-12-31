@@ -145,6 +145,13 @@ public class Camunda7WorkflowEndedListener implements ExecutionListener {
         return !taskRegistry.engineRunsOnItsOwnDataSource();
       }
 
+      @Override
+      public boolean mayStillBeRolledBack() {
+        // an engine on a datasource of its own commits after this notification. If that
+        // commit fails, the workflow runs on
+        return taskRegistry.engineRunsOnItsOwnDataSource();
+      }
+
     };
     // the context object names no workflow on purpose. With an id the core would work out which
     // open tasks are canceled, and this engine reports each of them itself. The log may name it
